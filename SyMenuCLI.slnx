@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SyMenuCLI.Tests/SyMenuCLI.Tests.csproj" />
+    <Project Path="src/SyMenuCLI/SyMenuCLI.csproj" />
+  </Folder>
+</Solution>

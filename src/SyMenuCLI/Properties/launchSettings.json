@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "SyMenuCLI": {
+      "commandName": "Project",
+      "commandLineArgs": "#--install \"D:\\Sviluppo\\SyMenuCLI\\test\\Autoruns.sps\" --destination \"D:\\Sviluppo\\SyMenuCLI\\test\\Autoruns\""
+    }
+  }
+}

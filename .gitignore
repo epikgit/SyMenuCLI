@@ -1,0 +1,31 @@
+# Build results
+[Bb]in/
+[Oo]bj/
+[Oo]ut/
+[Ll]og/
+[Ll]ogs/
+
+# Visual Studio / Rider / VS Code local files
+.vs/
+.vscode/
+*.user
+*.userosscache
+*.sln.docstates
+*.suo
+*.userprefs
+*.code-workspace
+
+# NuGet packages / publish artifacts
+*.nupkg
+*.snupkg
+[Pp]ublish/
+[Aa]rtifacts/
+
+# Local secrets / user settings
+appsettings.*.local.json
+*.local.json
+.env
+
+# Exclude the local test folder
+/test/
+

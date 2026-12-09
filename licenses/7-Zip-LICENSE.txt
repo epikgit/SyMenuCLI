@@ -1,0 +1,55 @@
+7-Zip License Information
+========================
+7-Zip Copyright (C) 1999-2025 Igor Pavlov.
+Source / Info: https://www.7-zip.org/
+
+Summary of binary licenses:
+- 7z.dll:
+  * GNU LGPL (main license for most of the code)
+  * GNU LGPL with unRAR license restriction for RAR decompression code
+  * BSD 3-clause License for LZFSE and ZSTD decompression code
+  * BSD 2-clause License for XXH64 code
+- Other 7-Zip files (e.g. 7z.exe, 7z.sfx):
+  * GNU LGPL
+
+GNU LGPL:
+This library is free software; you can redistribute it and/or modify it under
+the terms of the GNU Lesser General Public License as published by the Free
+Software Foundation; either version 2.1 of the License, or (at your option)
+any later version.
+
+unRAR License Restriction:
+The decompression engine for RAR archives was developed using source code of
+the unRAR program. All copyrights to original unRAR code are owned by
+Alexander Roshal.
+The unRAR sources cannot be used to re-create the RAR compression algorithm,
+which is proprietary. Distribution of modified unRAR sources in separate form
+or as a part of other software is permitted, provided that it is clearly stated
+in the documentation and source comments that the code may not be used to
+develop a RAR (WinRAR) compatible archiver.
+
+BSD 3-Clause License (LZFSE / ZSTD decompression components):
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+3. Neither the name of the copyright holder nor the names of its contributors
+   may be used to endorse or promote products derived from this software without
+   specific prior written permission.
+
+BSD 2-Clause License (XXH64 component):
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED.

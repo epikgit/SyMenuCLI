@@ -1,0 +1,10 @@
+innounp Binary Notice
+=====================
+The `innounp.exe` binary included in this repository originates from the
+`innounp` distribution bundled in `jrathlev/InnoUnpacker-Windows-GUI`
+(https://github.com/jrathlev/InnoUnpacker-Windows-GUI).
+
+- `jrathlev/InnoUnpacker-Windows-GUI` is distributed under the MIT License.
+- `innounp` is an independent utility for inspecting/unpacking Inno Setup
+  installers; check the corresponding `innounp` license/copyright notice
+  included with the specific binary build/release you use.

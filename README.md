@@ -1,0 +1,34 @@
+# SyMenuCli
+
+Command-line utility built on **.NET 10** (`net10.0`).
+
+## Requirements
+
+- [.NET 10 SDK](https://dotnet.microsoft.com/) (to build from source)
+- Windows (required by the bundled native extraction tools in `Lib/`)
+
+## Build
+
+Clone the repository and build the solution using the .NET CLI:
+
+To publish a release build:
+```bash
+dotnet publish -c Release -o ./publish
+```
+
+## Usage
+```bash
+SyMenuCLI [options] [arguments]
+```
+
+
+## Third-Party Components
+
+This repository bundles external command-line tools under `Lib/`:
+
+* **7-Zip** (`7z.exe`, `7z.dll`, `7z.sfx`) — Copyright (C) Igor Pavlov, distributed under the GNU LGPL (with BSD 2-clause / 3-clause components and the unRAR license restriction; this project does not implement RAR compression). See [`Licenses/7-Zip-LICENSE.txt`](https://www.google.com/search?q=Licenses/7-Zip-LICENSE.txt).
+* **innounp** (`innounp.exe`) — Obtained via [jrathlev/InnoUnpacker-Windows-GUI](https://github.com/jrathlev/InnoUnpacker-Windows-GUI). See [`Licenses/innounp-NOTICE.txt`](https://www.google.com/search?q=Licenses/innounp-NOTICE.txt).
+
+## License
+
+This project is licensed under the **Apache License 2.0** — see the [LICENSE](LICENSE) file for details.
