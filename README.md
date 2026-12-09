@@ -26,6 +26,13 @@ SyMenuCLI --install <id> --destination <folder>
 * The SPS definition of the program is taken from the SyMenu web API. **The web API is coming soon**: for now `--install <id>` stops with a "not available yet" error.
 * The result is a JSON document written to the standard output.
 
+```bash
+SyMenuCLI --uninstall --destination <folder>
+```
+
+* `--uninstall` needs only the destination folder: it does not use the SPS definition.
+* A successful install writes an empty spy file `.sps-install.json` in the destination folder. `--uninstall` deletes the folder only if it contains this spy file, otherwise it refuses and exits with an error. If the folder does not exist the uninstall is skipped and succeeds.
+
 ### Debug and test only
 
 ```bash

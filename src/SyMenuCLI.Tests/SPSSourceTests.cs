@@ -158,10 +158,57 @@ namespace SyMenuCLI.Tests
 				Assert.Equal("Fake_Program", source.RequestedId);
 				Assert.Equal("Fake Program", result.ProgramName);
 				Assert.True(File.Exists(Path.Combine(destinationFolder, "program.exe")));
+
+				// The install marks the destination folder with an empty spy file.
+				string spyFilePath = Path.Combine(destinationFolder, SPSSpyFile.FileName);
+				Assert.True(File.Exists(spyFilePath));
+				Assert.Equal(0, new FileInfo(spyFilePath).Length);
 			}
 			finally
 			{
 				Directory.Delete(workFolder, true);
+			}
+		}
+
+		/// <summary>
+		/// An SPS source that fails when it is asked for an SPS. It proves that the uninstall does not use the SPS definition.
+		/// </summary>
+		private class FailingSPSSource : ISPSSource
+		{
+			public Task<SPSSchema> GetAsync(string id, CancellationToken cancellationToken)
+			{
+				throw new InvalidOperationException("The SPS source must not be used by the uninstall.");
+			}
+		}
+
+		[Fact]
+		public async Task Uninstall_ShouldNotUseTheSPSSource()
+		{
+			// Arrange
+			string workFolder = Path.Combine(Path.GetTempPath(), "SyMenuCLI_test_" + Guid.NewGuid().ToString("N"));
+			string destinationFolder = Path.Combine(workFolder, "installed");
+			Directory.CreateDirectory(destinationFolder);
+			File.WriteAllBytes(Path.Combine(destinationFolder, SPSSpyFile.FileName), Array.Empty<byte>());
+
+			SPSProcessor processor = new SPSProcessor(new FailingSPSSource(), new ConsoleFeedbackService(), new HttpSPSPackageDownloader(), new SPSPackageUnpacker(), new SPSAfterInstallScriptRunner());
+			SPSInstallRequest request = new SPSInstallRequest { DestinationFolder = destinationFolder, Action = SPSInstallAction.Uninstall };
+
+			try
+			{
+				// Act
+				SPSInstallResult result = await processor.ProcessAsync(request, CancellationToken.None);
+
+				// Assert
+				Assert.Equal("success", result.Status);
+				Assert.Empty(result.Errors);
+				Assert.False(Directory.Exists(destinationFolder));
+			}
+			finally
+			{
+				if (Directory.Exists(workFolder))
+				{
+					Directory.Delete(workFolder, true);
+				}
 			}
 		}
 

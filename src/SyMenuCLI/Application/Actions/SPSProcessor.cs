@@ -50,7 +50,8 @@ namespace SyMenuCLI.Application.Actions
 
 			try
 			{
-				if (string.IsNullOrWhiteSpace(request.SPSId) && string.IsNullOrWhiteSpace(request.SourcePackagePath))
+				// The uninstall action works only on the destination folder and does not need an SPS definition.
+				if (request.Action != SPSInstallAction.Uninstall && string.IsNullOrWhiteSpace(request.SPSId) && string.IsNullOrWhiteSpace(request.SourcePackagePath))
 				{
 					throw new InvalidOperationException("The SPS source has not been defined.");
 				}
@@ -283,6 +284,9 @@ namespace SyMenuCLI.Application.Actions
 
 				CopyDirectory(stagingFolder, destinationFolder);
 				Directory.Delete(stagingFolder, true);
+
+				// Mark the installed program with the spy file (empty for now).
+				File.WriteAllBytes(Path.Combine(destinationFolder, SPSSpyFile.FileName), Array.Empty<byte>());
 				steps[3].Status = SPSInstallStepStatus.Success;
 				steps[3].Message = "Package installed.";
 				_feedback.ReportStep("install", SPSInstallStepStatus.Success, "Package installed.");
@@ -346,8 +350,10 @@ namespace SyMenuCLI.Application.Actions
 
 		/// <summary>
 		/// The use case that removes an already installed single SPS program from its destination folder.
+		/// The uninstall does not use the SPS definition: it works only on the destination folder and deletes it only
+		/// when the folder contains the spy file written by the install.
 		/// </summary>
-		private async Task<SPSInstallResult> ExecuteUninstall(SPSInstallRequest request, CancellationToken cancellationToken)
+		private Task<SPSInstallResult> ExecuteUninstall(SPSInstallRequest request, CancellationToken cancellationToken)
 		{
 			SPSInstallResult result = new SPSInstallResult
 			{
@@ -370,16 +376,24 @@ namespace SyMenuCLI.Application.Actions
 					throw new InvalidOperationException("The destination folder has not been defined.");
 				}
 
-				// The uninstall action identifies the installed program through its SPS definition.
-				SPSSchema sps = await _spsSource.GetAsync(request.SPSId, cancellationToken);
-				result.ProgramName = sps?.ProgramName;
-				result.Version = sps?.Version;
-
 				steps[0].Status = SPSInstallStepStatus.Running;
-				_feedback.ReportStep("uninstall", SPSInstallStepStatus.Running, $"Uninstalling the package for '{sps?.ProgramName}' version '{sps?.Version}' from '{request.DestinationFolder}'.");
+				_feedback.ReportStep("uninstall", SPSInstallStepStatus.Running, $"Uninstalling the package from '{request.DestinationFolder}'.");
 
 				if (Directory.Exists(request.DestinationFolder))
 				{
+					// Safe mode: only a folder installed by SyMenuCLI, recognized by its spy file, can be deleted.
+					string spyFilePath = Path.Combine(request.DestinationFolder, SPSSpyFile.FileName);
+					if (!File.Exists(spyFilePath))
+					{
+						string spyFileError = $"The folder '{request.DestinationFolder}' does not contain the SyMenuCLI spy file '{SPSSpyFile.FileName}'; it has not been installed by SyMenuCLI and will not be deleted.";
+						steps[0].Status = SPSInstallStepStatus.Failed;
+						steps[0].Message = spyFileError;
+						_feedback.ReportStep("uninstall", SPSInstallStepStatus.Failed, spyFileError);
+						result.Status = "failed";
+						result.Errors.Add(spyFileError);
+						return Task.FromResult(result);
+					}
+
 					bool deleted = DeleteFolder(request.DestinationFolder);
 					steps[0].Status = deleted ? SPSInstallStepStatus.Success : SPSInstallStepStatus.Failed;
 					steps[0].Message = deleted ? "Package uninstalled." : "Package uninstall failed.";
@@ -389,7 +403,7 @@ namespace SyMenuCLI.Application.Actions
 					{
 						result.Status = "failed";
 						result.Errors.Add("The package folder has not been deleted.");
-						return result;
+						return Task.FromResult(result);
 					}
 				}
 				else
@@ -401,13 +415,13 @@ namespace SyMenuCLI.Application.Actions
 
 				result.Status = "success";
 				result.DestinationFolder = request.DestinationFolder;
-				return result;
+				return Task.FromResult(result);
 			}
 			catch (Exception ex)
 			{
 				result.Status = "failed";
 				result.Errors.Add(ex.Message);
-				return result;
+				return Task.FromResult(result);
 			}
 		}
 
