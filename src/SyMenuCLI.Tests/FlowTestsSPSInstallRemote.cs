@@ -16,9 +16,9 @@ namespace SyMenuCLI.Tests
 	/// </summary>
 	/// <remarks>
 	/// Real command lines that can be launched from the CLI for the tested scenarios:
-	/// <code>--install "D:\Sviluppo\SyMenuCLI\test\Autoruns.sps" --destination "D:\Sviluppo\SyMenuCLI\test\Autoruns"</code>
-	/// <code>--install "D:\Sviluppo\SyMenuCLI\test\Database_Browser_Portable.sps" --destination "D:\Sviluppo\SyMenuCLI\test\Database_Browser_Portable"</code>
-	/// <code>--install "D:\Sviluppo\SyMenuCLI\test\12-Ants_(x64).sps" --destination "D:\Sviluppo\SyMenuCLI\test\12-Ants_(x64)"</code>
+	/// <code>--install --sps-file "D:\Sviluppo\SyMenuCLI\test\Autoruns.sps" --destination "D:\Sviluppo\SyMenuCLI\test\Autoruns"</code>
+	/// <code>--install --sps-file "D:\Sviluppo\SyMenuCLI\test\Database_Browser_Portable.sps" --destination "D:\Sviluppo\SyMenuCLI\test\Database_Browser_Portable"</code>
+	/// <code>--install --sps-file "D:\Sviluppo\SyMenuCLI\test\12-Ants_(x64).sps" --destination "D:\Sviluppo\SyMenuCLI\test\12-Ants_(x64)"</code>
 	/// </remarks>
 	public class FlowTestsSPSInstallRemote
 	{
@@ -73,7 +73,7 @@ namespace SyMenuCLI.Tests
 		/// </summary>
 		/// <remarks>
 		/// Real command line example:
-		/// <code>--install "D:\Sviluppo\SyMenuCLI\test\Autoruns.sps" --destination "D:\Sviluppo\SyMenuCLI\test\Autoruns"</code>
+		/// <code>--install --sps-file "D:\Sviluppo\SyMenuCLI\test\Autoruns.sps" --destination "D:\Sviluppo\SyMenuCLI\test\Autoruns"</code>
 		/// </remarks>
 		[Fact]
 		public async Task Install_Autoruns()
@@ -81,7 +81,7 @@ namespace SyMenuCLI.Tests
 			// Arrange
 			string destinationFolder = GetDestinationFolder("Autoruns.sps");
 			CommandLineParser parser = new CommandLineParser();
-			ParsedCommand command = parser.Parse(new string[] { "--install", GetSpsPath("Autoruns.sps"), "--destination", destinationFolder });
+			ParsedCommand command = parser.Parse(new string[] { "--install", "--sps-file", GetSpsPath("Autoruns.sps"), "--destination", destinationFolder });
 
 			// Act
 			int exitCode = await InstallCommand.ExecuteAsync(command, CancellationToken.None);
@@ -95,7 +95,7 @@ namespace SyMenuCLI.Tests
 		/// </summary>
 		/// <remarks>
 		/// Real command line example:
-		/// <code>--install "D:\Sviluppo\SyMenuCLI\test\Database_Browser_Portable.sps" --destination "D:\Sviluppo\SyMenuCLI\test\Database_Browser_Portable"</code>
+		/// <code>--install --sps-file "D:\Sviluppo\SyMenuCLI\test\Database_Browser_Portable.sps" --destination "D:\Sviluppo\SyMenuCLI\test\Database_Browser_Portable"</code>
 		/// </remarks>
 		[Fact]
 		public async Task Install_DatabaseBrowserPortable()
@@ -103,7 +103,7 @@ namespace SyMenuCLI.Tests
 			// Arrange
 			string destinationFolder = GetDestinationFolder("Database_Browser_Portable.sps");
 			CommandLineParser parser = new CommandLineParser();
-			ParsedCommand command = parser.Parse(new string[] { "--install", GetSpsPath("Database_Browser_Portable.sps"), "--destination", destinationFolder });
+			ParsedCommand command = parser.Parse(new string[] { "--install", "--sps-file", GetSpsPath("Database_Browser_Portable.sps"), "--destination", destinationFolder });
 
 			// Act
 			int exitCode = await InstallCommand.ExecuteAsync(command, CancellationToken.None);
@@ -117,7 +117,7 @@ namespace SyMenuCLI.Tests
 		/// </summary>
 		/// <remarks>
 		/// Real command line example:
-		/// <code>--install "D:\Sviluppo\SyMenuCLI\test\12-Ants_(x64).sps" --destination "D:\Sviluppo\SyMenuCLI\test\12-Ants_(x64)"</code>
+		/// <code>--install --sps-file "D:\Sviluppo\SyMenuCLI\test\12-Ants_(x64).sps" --destination "D:\Sviluppo\SyMenuCLI\test\12-Ants_(x64)"</code>
 		/// </remarks>
 		[Fact]
 		public async Task Install_12Ants()
@@ -125,7 +125,7 @@ namespace SyMenuCLI.Tests
 			// Arrange
 			string destinationFolder = GetDestinationFolder("12-Ants_(x64).sps");
 			CommandLineParser parser = new CommandLineParser();
-			ParsedCommand command = parser.Parse(new string[] { "--install", GetSpsPath("12-Ants_(x64).sps"), "--destination", destinationFolder });
+			ParsedCommand command = parser.Parse(new string[] { "--install", "--sps-file", GetSpsPath("12-Ants_(x64).sps"), "--destination", destinationFolder });
 
 			// Act
 			int exitCode = await InstallCommand.ExecuteAsync(command, CancellationToken.None);

@@ -85,14 +85,14 @@ namespace SyMenuCLI.Tests
 			// Arrange
 			string spsPath = GetSpsPath();
 			string destinationFolder = GetDestinationFolder();
-			string[] args = new string[] { "--install", spsPath, "--destination", destinationFolder, "--action", "update" };
+			string[] args = new string[] { "--install", "--sps-file", spsPath, "--destination", destinationFolder, "--action", "update" };
 
 			// Act
 			ParsedCommand command = _parser.Parse(args);
 
 			// Assert
 			Assert.Equal("install", command.Name);
-			Assert.Equal(spsPath, command.Options.SpsPath);
+			Assert.Equal(spsPath, command.Options.SpsFilePath);
 			Assert.Equal(destinationFolder, command.Options.DestinationFolder);
 			Assert.Equal("update", command.Options.Action);
 		}
@@ -102,14 +102,14 @@ namespace SyMenuCLI.Tests
 		{
 			// Arrange
 			string destinationFolder = GetDestinationFolder();
-			string[] args = new string[] { "--install", GetSpsPath(), "--destination", destinationFolder };
+			string[] args = new string[] { "--install", "--sps-file", GetSpsPath(), "--destination", destinationFolder };
 
 			// Act
 			ParsedCommand command = _parser.Parse(args);
 
 			// Assert
 			Assert.Equal("install", command.Name);
-			Assert.Equal(GetSpsPath(), command.Options.SpsPath);
+			Assert.Equal(GetSpsPath(), command.Options.SpsFilePath);
 			Assert.Equal(destinationFolder, command.Options.DestinationFolder);
 		}
 
@@ -118,14 +118,15 @@ namespace SyMenuCLI.Tests
 		{
 			// Arrange
 			string destinationFolder = GetDestinationFolder();
-			string[] args = new string[] { "--install", "--destination", destinationFolder, GetSpsPath(), "--action", "install" };
+			string[] args = new string[] { "--install", "--destination", destinationFolder, "Autoruns", "--action", "install" };
 
 			// Act
 			ParsedCommand command = _parser.Parse(args);
 
 			// Assert
 			Assert.Equal("install", command.Name);
-			Assert.Equal(GetSpsPath(), command.Options.SpsPath);
+			Assert.Equal("Autoruns", command.Options.SpsId);
+			Assert.Null(command.Options.SpsFilePath);
 			Assert.Equal(destinationFolder, command.Options.DestinationFolder);
 			Assert.Equal("install", command.Options.Action);
 		}
@@ -141,7 +142,8 @@ namespace SyMenuCLI.Tests
 
 			// Assert
 			Assert.Equal("install", command.Name);
-			Assert.Null(command.Options.SpsPath);
+			Assert.Null(command.Options.SpsId);
+			Assert.Null(command.Options.SpsFilePath);
 			Assert.Null(command.Options.SourcePackagePath);
 			Assert.Null(command.Options.DestinationFolder);
 			Assert.Null(command.Options.Action);
@@ -151,14 +153,14 @@ namespace SyMenuCLI.Tests
 		public void Parse_UnknownCommand_ShouldBePreserved()
 		{
 			// Arrange
-			string[] args = new string[] { "--uninstall", GetSpsPath() };
+			string[] args = new string[] { "--uninstall", "--sps-file", GetSpsPath() };
 
 			// Act
 			ParsedCommand command = _parser.Parse(args);
 
 			// Assert
 			Assert.Equal("uninstall", command.Name);
-			Assert.Equal(GetSpsPath(), command.Options.SpsPath);
+			Assert.Equal(GetSpsPath(), command.Options.SpsFilePath);
 		}
 
 		[Fact]
@@ -166,14 +168,14 @@ namespace SyMenuCLI.Tests
 		{
 			// Arrange
 			string destinationFolder = @"D:\Sviluppo\SyMenuCLI\test\Autoruns";
-			string[] args = new string[] { "--uninstall", GetSpsPath(), "--destination", destinationFolder };
+			string[] args = new string[] { "--uninstall", "--sps-file", GetSpsPath(), "--destination", destinationFolder };
 
 			// Act
 			ParsedCommand command = _parser.Parse(args);
 
 			// Assert
 			Assert.Equal("uninstall", command.Name);
-			Assert.Equal(GetSpsPath(), command.Options.SpsPath);
+			Assert.Equal(GetSpsPath(), command.Options.SpsFilePath);
 			Assert.Equal(destinationFolder, command.Options.DestinationFolder);
 			Assert.Null(command.Options.SourcePackagePath);
 		}

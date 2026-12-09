@@ -70,7 +70,7 @@ namespace SyMenuCLI.Tests
 			string destinationFolder = GetDestinationFolder("Autoruns.sps");
 			File.WriteAllText(Path.Combine(destinationFolder, "file.txt"), "content");
 			CommandLineParser parser = new CommandLineParser();
-			ParsedCommand command = parser.Parse(new string[] { "--uninstall", GetSpsPath("Autoruns.sps"), "--destination", destinationFolder });
+			ParsedCommand command = parser.Parse(new string[] { "--uninstall", "--sps-file", GetSpsPath("Autoruns.sps"), "--destination", destinationFolder });
 
 			// Act
 			int exitCode = await InstallCommand.ExecuteAsync(command, CancellationToken.None);
@@ -89,7 +89,7 @@ namespace SyMenuCLI.Tests
 			// Arrange
 			string destinationFolder = Path.Combine(GetTestRoot(), TestFolderName, "NotInstalled_Autoruns");
 			CommandLineParser parser = new CommandLineParser();
-			ParsedCommand command = parser.Parse(new string[] { "--uninstall", GetSpsPath("Autoruns.sps"), "--destination", destinationFolder });
+			ParsedCommand command = parser.Parse(new string[] { "--uninstall", "--sps-file", GetSpsPath("Autoruns.sps"), "--destination", destinationFolder });
 
 			// Act
 			int exitCode = await InstallCommand.ExecuteAsync(command, CancellationToken.None);

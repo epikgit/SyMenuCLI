@@ -5,9 +5,12 @@
 
 using SyMenuCLI.Application.Actions;
 using SyMenuCLI.Domain.Entities;
+using SyMenuCLI.Domain.Interfaces;
+using SyMenuCLI.Infrastructure.Diagnostics;
 using SyMenuCLI.Infrastructure.Downloading;
 using SyMenuCLI.Infrastructure.Feedback;
 using SyMenuCLI.Infrastructure.Scripting;
+using SyMenuCLI.Infrastructure.Sources;
 using SyMenuCLI.Infrastructure.Unpacking;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -19,13 +22,34 @@ namespace SyMenuCLI.Commands
 	/// </summary>
 	public static class InstallCommand
 	{
+		/// <summary>
+		/// Chooses the SPS source for the command and the id to ask to it.
+		/// By default the SPS comes from the web API and the id is the program id.
+		/// DEBUG/TEST ONLY: with the --sps-file option the SPS is read from the local file and the id is the file path.
+		/// </summary>
+		/// <param name="options">The command options.</param>
+		/// <param name="spsId">The id to pass to the source.</param>
+		/// <returns>The SPS source.</returns>
+		public static ISPSSource ResolveSource(SyMenuCLI.CommandLine.InstallCommandOptions options, out string spsId)
+		{
+			if (options.SpsFilePath != null)
+			{
+				spsId = options.SpsFilePath;
+				return new LocalFileSPSSource();
+			}
+
+			spsId = options.SpsId;
+			return new WebApiSPSSource();
+		}
+
 		public static async Task<int> ExecuteAsync(SyMenuCLI.CommandLine.ParsedCommand command, CancellationToken cancellationToken)
 		{
+			ISPSSource spsSource = ResolveSource(command.Options, out string spsId);
 			var feedback = new ConsoleFeedbackService();
 			var downloader = new HttpSPSPackageDownloader();
 			var unpacker = new SPSPackageUnpacker();
 			var scriptRunner = new SPSAfterInstallScriptRunner();
-			var useCase = new SPSProcessor(feedback, downloader, unpacker, scriptRunner);
+			var useCase = new SPSProcessor(spsSource, feedback, downloader, unpacker, scriptRunner);
 
 			SPSInstallAction action = SPSInstallAction.Install;
 			if (string.Equals(command.Name, "uninstall", StringComparison.OrdinalIgnoreCase))
@@ -39,7 +63,7 @@ namespace SyMenuCLI.Commands
 
 			var request = new SPSInstallRequest
 			{
-				SpsPath = command.Options.SpsPath,
+				SpsId = spsId,
 				SourcePackagePath = command.Options.SourcePackagePath,
 				DestinationFolder = command.Options.DestinationFolder,
 				Action = action

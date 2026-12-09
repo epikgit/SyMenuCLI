@@ -8,8 +8,6 @@ using SyMenuCLI.Domain.Interfaces;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Xml;
-using System.Xml.Serialization;
 
 namespace SyMenuCLI.Application.Actions
 {
@@ -18,13 +16,15 @@ namespace SyMenuCLI.Application.Actions
 	/// </summary>
 	public class SPSProcessor
 	{
+		private readonly ISPSSource _spsSource;
 		private readonly IFeedbackService _feedback;
 		private readonly ISPSPackageDownloader _downloader;
 		private readonly ISPSPackageUnpacker _unpacker;
 		private readonly ISPSAfterInstallScriptRunner _scriptRunner;
 
-		public SPSProcessor(IFeedbackService feedback, ISPSPackageDownloader downloader, ISPSPackageUnpacker unpacker, ISPSAfterInstallScriptRunner scriptRunner)
+		public SPSProcessor(ISPSSource spsSource, IFeedbackService feedback, ISPSPackageDownloader downloader, ISPSPackageUnpacker unpacker, ISPSAfterInstallScriptRunner scriptRunner)
 		{
+			_spsSource = spsSource;
 			_feedback = feedback;
 			_downloader = downloader;
 			_unpacker = unpacker;
@@ -50,7 +50,7 @@ namespace SyMenuCLI.Application.Actions
 
 			try
 			{
-				if (string.IsNullOrWhiteSpace(request.SpsPath) && string.IsNullOrWhiteSpace(request.SourcePackagePath))
+				if (string.IsNullOrWhiteSpace(request.SpsId) && string.IsNullOrWhiteSpace(request.SourcePackagePath))
 				{
 					throw new InvalidOperationException("The SPS source has not been defined.");
 				}
@@ -105,7 +105,7 @@ namespace SyMenuCLI.Application.Actions
 			{
 				// Step 1: load the SPS definition.
 				_feedback.ReportStep("loadSps", SPSInstallStepStatus.Running, "Loading the SPS definition.");
-				SPSSchema sps = LoadSps(request.SpsPath);
+				SPSSchema sps = await _spsSource.GetAsync(request.SpsId, cancellationToken);
 				_feedback.ReportStep("loadSps", SPSInstallStepStatus.Success, $"SPS loaded: {sps.ProgramName} version {sps.Version}.");
 
 				// Step 2: resolve the package.
@@ -371,7 +371,7 @@ namespace SyMenuCLI.Application.Actions
 				}
 
 				// The uninstall action identifies the installed program through its SPS definition.
-				SPSSchema sps = LoadSps(request.SpsPath);
+				SPSSchema sps = await _spsSource.GetAsync(request.SpsId, cancellationToken);
 				result.ProgramName = sps?.ProgramName;
 				result.Version = sps?.Version;
 
@@ -821,28 +821,6 @@ namespace SyMenuCLI.Application.Actions
 					batchProcess.WaitForExit();
 					executable.InstalledFullPath = batchFileFullPath;
 					executable.CommandLine = batchFileFullPath;
-				}
-			}
-		}
-
-		private SPSSchema LoadSps(string spsPath)
-		{
-			if (string.IsNullOrWhiteSpace(spsPath))
-			{
-				throw new InvalidOperationException("The SPS path has not been defined.");
-			}
-
-			if (!File.Exists(spsPath))
-			{
-				throw new FileNotFoundException("The SPS file has not been found.", spsPath);
-			}
-
-			using (var stringReader = new StringReader(File.ReadAllText(spsPath)))
-			{
-				using (var xmlReader = XmlReader.Create(stringReader))
-				{
-					var serializer = new XmlSerializer(typeof(SPSSchema));
-					return (SPSSchema)serializer.Deserialize(xmlReader);
 				}
 			}
 		}

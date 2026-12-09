@@ -11,9 +11,9 @@ namespace SyMenuCLI.Domain.Entities
 	public class SPSInstallRequest
 	{
 		/// <summary>
-		/// The local full path of the SPS definition file.
+		/// The id of the SPS program to process. It is resolved by the SPS source (see <see cref="SyMenuCLI.Domain.Interfaces.ISPSSource"/>).
 		/// </summary>
-		public string SpsPath { get; set; }
+		public string SpsId { get; set; }
 
 		/// <summary>
 		/// The local full path of the package to install. If it is empty the package is downloaded from the SPS DownloadUrl.

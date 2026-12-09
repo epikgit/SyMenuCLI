@@ -17,9 +17,22 @@ dotnet publish -c Release -o ./publish
 ```
 
 ## Usage
+
 ```bash
-SyMenuCLI [options] [arguments]
+SyMenuCLI --install <id> --destination <folder>
 ```
+
+* `<id>` is the program id: the program name with the spaces replaced by underscores (ex. `Autoruns`).
+* The SPS definition of the program is taken from the SyMenu web API. **The web API is coming soon**: for now `--install <id>` stops with a "not available yet" error.
+* The result is a JSON document written to the standard output.
+
+### Debug and test only
+
+```bash
+SyMenuCLI --install --sps-file <path-to-file.sps> --destination <folder>
+```
+
+`--sps-file` reads the SPS definition from a local file instead of the web API. It is meant only to debug the install flow and to run the tests: it is not a feature for the users and it may be removed.
 
 
 ## Third-Party Components
