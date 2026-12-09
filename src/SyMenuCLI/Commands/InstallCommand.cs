@@ -32,13 +32,13 @@ namespace SyMenuCLI.Commands
 		/// <returns>The SPS source.</returns>
 		public static ISPSSource ResolveSource(SyMenuCLI.CommandLine.InstallCommandOptions options, out string spsId)
 		{
-			if (options.SpsFilePath != null)
+			if (options.SPSFilePath != null)
 			{
-				spsId = options.SpsFilePath;
+				spsId = options.SPSFilePath;
 				return new LocalFileSPSSource();
 			}
 
-			spsId = options.SpsId;
+			spsId = options.SPSId;
 			return new WebApiSPSSource();
 		}
 
@@ -63,7 +63,7 @@ namespace SyMenuCLI.Commands
 
 			var request = new SPSInstallRequest
 			{
-				SpsId = spsId,
+				SPSId = spsId,
 				SourcePackagePath = command.Options.SourcePackagePath,
 				DestinationFolder = command.Options.DestinationFolder,
 				Action = action

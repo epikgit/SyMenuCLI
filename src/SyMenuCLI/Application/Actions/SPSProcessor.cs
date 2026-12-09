@@ -50,7 +50,7 @@ namespace SyMenuCLI.Application.Actions
 
 			try
 			{
-				if (string.IsNullOrWhiteSpace(request.SpsId) && string.IsNullOrWhiteSpace(request.SourcePackagePath))
+				if (string.IsNullOrWhiteSpace(request.SPSId) && string.IsNullOrWhiteSpace(request.SourcePackagePath))
 				{
 					throw new InvalidOperationException("The SPS source has not been defined.");
 				}
@@ -104,9 +104,9 @@ namespace SyMenuCLI.Application.Actions
 			try
 			{
 				// Step 1: load the SPS definition.
-				_feedback.ReportStep("loadSps", SPSInstallStepStatus.Running, "Loading the SPS definition.");
-				SPSSchema sps = await _spsSource.GetAsync(request.SpsId, cancellationToken);
-				_feedback.ReportStep("loadSps", SPSInstallStepStatus.Success, $"SPS loaded: {sps.ProgramName} version {sps.Version}.");
+				_feedback.ReportStep("loadSPS", SPSInstallStepStatus.Running, "Loading the SPS definition.");
+				SPSSchema sps = await _spsSource.GetAsync(request.SPSId, cancellationToken);
+				_feedback.ReportStep("loadSPS", SPSInstallStepStatus.Success, $"SPS loaded: {sps.ProgramName} version {sps.Version}.");
 
 				// Step 2: resolve the package.
 				string packagePath = request.SourcePackagePath;
@@ -371,7 +371,7 @@ namespace SyMenuCLI.Application.Actions
 				}
 
 				// The uninstall action identifies the installed program through its SPS definition.
-				SPSSchema sps = await _spsSource.GetAsync(request.SpsId, cancellationToken);
+				SPSSchema sps = await _spsSource.GetAsync(request.SPSId, cancellationToken);
 				result.ProgramName = sps?.ProgramName;
 				result.Version = sps?.Version;
 

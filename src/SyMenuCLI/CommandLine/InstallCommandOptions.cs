@@ -13,14 +13,14 @@ namespace SyMenuCLI.CommandLine
 		/// <summary>
 		/// The id of the SPS program (the program name with the spaces replaced by underscores). It is resolved through the web API.
 		/// </summary>
-		public string SpsId { get; set; }
+		public string SPSId { get; set; }
 
 		/// <summary>
 		/// DEBUG/TEST ONLY. The local full path of an SPS definition file (option --sps-file).
 		/// When it is set the SPS is read from the file instead of the web API.
 		/// It is null when the option has not been specified.
 		/// </summary>
-		public string SpsFilePath { get; set; }
+		public string SPSFilePath { get; set; }
 
 		/// <summary>
 		/// The local full path of the package to install. If it is empty the package is downloaded from the SPS DownloadUrl.

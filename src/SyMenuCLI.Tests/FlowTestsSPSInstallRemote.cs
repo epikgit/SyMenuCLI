@@ -48,7 +48,7 @@ namespace SyMenuCLI.Tests
 			return directory;
 		}
 
-		private static string GetSpsPath(string spsFileName)
+		private static string GetSPSPath(string spsFileName)
 		{
 			return Path.Combine(GetTestRoot(), TestFolderName, spsFileName);
 		}
@@ -81,7 +81,7 @@ namespace SyMenuCLI.Tests
 			// Arrange
 			string destinationFolder = GetDestinationFolder("Autoruns.sps");
 			CommandLineParser parser = new CommandLineParser();
-			ParsedCommand command = parser.Parse(new string[] { "--install", "--sps-file", GetSpsPath("Autoruns.sps"), "--destination", destinationFolder });
+			ParsedCommand command = parser.Parse(new string[] { "--install", "--sps-file", GetSPSPath("Autoruns.sps"), "--destination", destinationFolder });
 
 			// Act
 			int exitCode = await InstallCommand.ExecuteAsync(command, CancellationToken.None);
@@ -103,7 +103,7 @@ namespace SyMenuCLI.Tests
 			// Arrange
 			string destinationFolder = GetDestinationFolder("Database_Browser_Portable.sps");
 			CommandLineParser parser = new CommandLineParser();
-			ParsedCommand command = parser.Parse(new string[] { "--install", "--sps-file", GetSpsPath("Database_Browser_Portable.sps"), "--destination", destinationFolder });
+			ParsedCommand command = parser.Parse(new string[] { "--install", "--sps-file", GetSPSPath("Database_Browser_Portable.sps"), "--destination", destinationFolder });
 
 			// Act
 			int exitCode = await InstallCommand.ExecuteAsync(command, CancellationToken.None);
@@ -125,7 +125,7 @@ namespace SyMenuCLI.Tests
 			// Arrange
 			string destinationFolder = GetDestinationFolder("12-Ants_(x64).sps");
 			CommandLineParser parser = new CommandLineParser();
-			ParsedCommand command = parser.Parse(new string[] { "--install", "--sps-file", GetSpsPath("12-Ants_(x64).sps"), "--destination", destinationFolder });
+			ParsedCommand command = parser.Parse(new string[] { "--install", "--sps-file", GetSPSPath("12-Ants_(x64).sps"), "--destination", destinationFolder });
 
 			// Act
 			int exitCode = await InstallCommand.ExecuteAsync(command, CancellationToken.None);

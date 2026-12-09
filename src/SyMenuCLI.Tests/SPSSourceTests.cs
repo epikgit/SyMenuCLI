@@ -25,7 +25,7 @@ namespace SyMenuCLI.Tests
 	{
 		private readonly CommandLineParser _parser = new CommandLineParser();
 
-		private const string MinimalSps = @"<?xml version=""1.0"" encoding=""utf-8""?>
+		private const string MinimalSPS = @"<?xml version=""1.0"" encoding=""utf-8""?>
 <SPSSchema xmlns=""http://spsconsortium.net/schema/SPS.xsd"">
   <ProgramName>Test Program</ProgramName>
   <Version>1.2.3</Version>
@@ -61,7 +61,7 @@ namespace SyMenuCLI.Tests
 		}
 
 		[Fact]
-		public void ResolveSource_WithSpsFileOption_ShouldUseLocalFileSource()
+		public void ResolveSource_WithSPSFileOption_ShouldUseLocalFileSource()
 		{
 			// Arrange
 			ParsedCommand command = _parser.Parse(new string[] { "--install", "--sps-file", "some.sps", "--destination", "x" });
@@ -75,7 +75,7 @@ namespace SyMenuCLI.Tests
 		}
 
 		[Fact]
-		public void ResolveSource_WithEmptySpsFileOption_ShouldNotFallBackToWebApiSource()
+		public void ResolveSource_WithEmptySPSFileOption_ShouldNotFallBackToWebApiSource()
 		{
 			// Arrange
 			ParsedCommand command = _parser.Parse(new string[] { "--install", "--sps-file" });
@@ -103,11 +103,11 @@ namespace SyMenuCLI.Tests
 		}
 
 		[Fact]
-		public async Task LocalFileSource_GetAsync_ShouldReadTheSpsFromTheFile()
+		public async Task LocalFileSource_GetAsync_ShouldReadTheSPSFromTheFile()
 		{
 			// Arrange
 			string spsPath = Path.Combine(Path.GetTempPath(), "SyMenuCLI_test_" + Guid.NewGuid().ToString("N") + ".sps");
-			File.WriteAllText(spsPath, MinimalSps);
+			File.WriteAllText(spsPath, MinimalSPS);
 
 			try
 			{
@@ -135,7 +135,7 @@ namespace SyMenuCLI.Tests
 		}
 
 		[Fact]
-		public async Task Processor_ShouldTakeTheSpsFromTheSuppliedSource()
+		public async Task Processor_ShouldTakeTheSPSFromTheSuppliedSource()
 		{
 			// Arrange: the processor does not know where the SPS comes from; the package is supplied locally so no network is needed.
 			string workFolder = Path.Combine(Path.GetTempPath(), "SyMenuCLI_test_" + Guid.NewGuid().ToString("N"));
@@ -146,7 +146,7 @@ namespace SyMenuCLI.Tests
 
 			FakeSPSSource source = new FakeSPSSource();
 			SPSProcessor processor = new SPSProcessor(source, new ConsoleFeedbackService(), new HttpSPSPackageDownloader(), new SPSPackageUnpacker(), new SPSAfterInstallScriptRunner());
-			SPSInstallRequest request = new SPSInstallRequest { SpsId = "Fake_Program", SourcePackagePath = packagePath, DestinationFolder = destinationFolder, Action = SPSInstallAction.Install };
+			SPSInstallRequest request = new SPSInstallRequest { SPSId = "Fake_Program", SourcePackagePath = packagePath, DestinationFolder = destinationFolder, Action = SPSInstallAction.Install };
 
 			try
 			{

@@ -80,13 +80,13 @@ namespace SyMenuCLI.CommandLine
 			}
 
 			// The first positional argument is the program id (resolved through the web API).
-			command.Options.SpsId = positionalArguments.FirstOrDefault();
+			command.Options.SPSId = positionalArguments.FirstOrDefault();
 
 			// DEBUG/TEST ONLY: reads the SPS from a local file instead of the web API. The option is not part of the public usage.
 			// A present but empty option is kept as an empty string so the command fails instead of silently using the web API.
 			if (options.TryGetValue("sps-file", out string spsFileOption))
 			{
-				command.Options.SpsFilePath = spsFileOption ?? string.Empty;
+				command.Options.SPSFilePath = spsFileOption ?? string.Empty;
 			}
 
 			if (options.TryGetValue("source", out string sourceOption) && !string.IsNullOrWhiteSpace(sourceOption))
