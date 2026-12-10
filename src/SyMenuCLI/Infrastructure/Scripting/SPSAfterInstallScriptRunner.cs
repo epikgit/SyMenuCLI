@@ -37,6 +37,7 @@ namespace SyMenuCLI.Infrastructure.Scripting
 				string replaceTextPath = string.Empty;
 
 				string[] lines = script.Split(new string[] { "\r\n", "\n" }, StringSplitOptions.None);
+				bool isScriptStopped = false;
 				foreach (string rawLine in lines)
 				{
 					string line = rawLine;
@@ -103,7 +104,7 @@ namespace SyMenuCLI.Infrastructure.Scripting
 						// Rename a file or move it or both. Overwrite mode.
 						// Example: RenFile File FileRenamed
 						case "renfile":
-							RenFile(tokens.ToArray(), line, baseFolder, errors);
+							isScriptStopped = RenFile(tokens.ToArray(), line, baseFolder, errors);
 							break;
 						case "copyfile":
 							ExecuteFileCommand(tokens, "CopyFile", baseFolder, errors);
@@ -130,6 +131,12 @@ namespace SyMenuCLI.Infrastructure.Scripting
 						default:
 							errors.Add($"The script after install command '{command}' is not supported.");
 							break;
+					}
+
+					if (isScriptStopped)
+					{
+						// A real RenFile error stops the whole script, as in the original engine.
+						break;
 					}
 				}
 
@@ -330,8 +337,12 @@ namespace SyMenuCLI.Infrastructure.Scripting
 		/// <param name="line">The script line.</param>
 		/// <param name="baseFolder">The application root folder.</param>
 		/// <param name="errors">The list of the errors occurred during the execution.</param>
-		private void RenFile(string[] tokens, string line, string baseFolder, List<string> errors)
+		/// <returns>True if the command failed with a real error and the script execution must stop; otherwise false.
+		/// A missing source file is not an error.</returns>
+		private bool RenFile(string[] tokens, string line, string baseFolder, List<string> errors)
 		{
+			bool isError = false;
+
 			try
 			{
 				CheckCommandArgumentNumber(tokens, 3, errors);
@@ -365,6 +376,8 @@ namespace SyMenuCLI.Infrastructure.Scripting
 			}
 			catch (Exception ex)
 			{
+				isError = true;
+
 				if (_IsCheckingInError)
 				{
 					// Intentional error
@@ -380,6 +393,8 @@ namespace SyMenuCLI.Infrastructure.Scripting
 			{
 				_IsCheckingInError = false;
 			}
+
+			return isError;
 		}
 
 		#endregion
@@ -436,7 +451,14 @@ namespace SyMenuCLI.Infrastructure.Scripting
 		private void CheckCommandFilePaths(string[] tokens, string fullPathBaseApp, string fullPathScriptFile, List<string> errors)
 		{
 			// Checks if the folder is not outside the program root
-			if (!Path.GetFullPath(fullPathScriptFile).StartsWith(Path.GetFullPath(fullPathBaseApp), StringComparison.OrdinalIgnoreCase))
+			// The trailing separator avoids that a sibling folder with the same prefix (for example App2 next to App) is considered inside the root.
+			string fullPathBaseAppWithSeparator = Path.GetFullPath(fullPathBaseApp);
+			if (!fullPathBaseAppWithSeparator.EndsWith(Path.DirectorySeparatorChar))
+			{
+				fullPathBaseAppWithSeparator += Path.DirectorySeparatorChar;
+			}
+
+			if (!Path.GetFullPath(fullPathScriptFile).StartsWith(fullPathBaseAppWithSeparator, StringComparison.OrdinalIgnoreCase))
 			{
 				_IsCheckingInError = true;
 				errors.Add($"The file to script '{fullPathScriptFile}' can't be outside the application root folder {fullPathBaseApp}. ('{string.Join(" ", tokens)}')");

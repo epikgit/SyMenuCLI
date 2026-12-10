@@ -219,5 +219,56 @@ namespace SyMenuCLI.Tests
 				Assert.False(Exists(targetName));
 			}
 		}
+
+		[Theory]
+		[InlineData(@"RenFile ..\App2\sibling.txt moved.txt")]
+		[InlineData(@"RenFile inside.txt ..\App2\moved.txt")]
+		public async Task RenFile_SiblingFolderWithTheSamePrefixReportsError(string script)
+		{
+			// The sibling folder App2 starts with the same prefix as the base folder App,
+			// but it is outside the application root folder.
+			string siblingFolder = Path.Combine(_rootFolder, "App2");
+			Directory.CreateDirectory(siblingFolder);
+			string siblingFile = Path.Combine(siblingFolder, "sibling.txt");
+			File.WriteAllText(siblingFile, "sibling");
+			CreateFile("inside.txt", "inside");
+
+			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+
+			Assert.Equal(2, result.Errors.Count);
+			Assert.Contains("can't be outside the application root folder", result.Errors[0]);
+			Assert.Equal($"Script after install : error in '{script}'", result.Errors[1]);
+			Assert.Equal("sibling", File.ReadAllText(siblingFile));
+			Assert.Equal("inside", Read("inside.txt"));
+			Assert.False(Exists("moved.txt"));
+			Assert.False(File.Exists(Path.Combine(siblingFolder, "moved.txt")));
+		}
+
+		[Theory]
+		[InlineData("RenFile file1.exe")]
+		[InlineData(@"RenFile ..\App2\sibling.txt moved.txt")]
+		public async Task RenFile_RealErrorStopsTheScript(string renFileLine)
+		{
+			string siblingFolder = Path.Combine(_rootFolder, "App2");
+			Directory.CreateDirectory(siblingFolder);
+			File.WriteAllText(Path.Combine(siblingFolder, "sibling.txt"), "sibling");
+
+			string script = renFileLine + "\nMakeDir NewFolder";
+			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+
+			Assert.NotEmpty(result.Errors);
+			Assert.Equal($"Script after install : error in '{renFileLine}'", result.Errors[result.Errors.Count - 1]);
+			Assert.False(Directory.Exists(Path.Combine(_baseFolder, "NewFolder")));
+		}
+
+		[Fact]
+		public async Task RenFile_MissingSourceDoesNotStopTheScript()
+		{
+			string script = "RenFile missing.exe renamed.exe\nMakeDir NewFolder";
+			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+
+			Assert.Empty(result.Errors);
+			Assert.True(Directory.Exists(Path.Combine(_baseFolder, "NewFolder")));
+		}
 	}
 }
