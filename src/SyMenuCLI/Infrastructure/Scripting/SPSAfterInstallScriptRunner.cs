@@ -5,6 +5,7 @@
 
 using SyMenuCLI.Domain.Entities;
 using SyMenuCLI.Domain.Interfaces;
+using SyMenuCLI.Infrastructure.Helper;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -99,8 +100,10 @@ namespace SyMenuCLI.Infrastructure.Scripting
 						case "copydir":
 							ExecuteFolderCommand(tokens, "CopyDir", baseFolder, errors);
 							break;
+						// Rename a file or move it or both. Overwrite mode.
+						// Example: RenFile File FileRenamed
 						case "renfile":
-							ExecuteFileCommand(tokens, "RenFile", baseFolder, errors);
+							RenFile(tokens.ToArray(), line, baseFolder, errors);
 							break;
 						case "copyfile":
 							ExecuteFileCommand(tokens, "CopyFile", baseFolder, errors);
@@ -194,15 +197,6 @@ namespace SyMenuCLI.Infrastructure.Scripting
 
 			string sourcePath = Path.Combine(baseFolder, tokens[1]);
 			string targetPath = tokens.Count >= 3 ? Path.Combine(baseFolder, tokens[2]) : null;
-
-			if (command.Equals("renfile", StringComparison.OrdinalIgnoreCase))
-			{
-				if (File.Exists(sourcePath) && File.Exists(targetPath))
-				{
-					File.Move(sourcePath, targetPath);
-				}
-				return;
-			}
 
 			if (command.Equals("copyfile", StringComparison.OrdinalIgnoreCase))
 			{
@@ -322,6 +316,135 @@ namespace SyMenuCLI.Infrastructure.Scripting
 				.Select(m => m.Groups[1].Success ? m.Groups[1].Value : m.Groups[0].Value)
 				.ToList();
 		}
+
+		#region File commands
+
+		/// <summary>
+		/// RenFile - Rename a file or move it or both. Overwrite mode.
+		/// 
+		/// It follows the RenFile logic of the original SPS scripting engine (SPSScriptingEngine).
+		/// Unlike the original, the target file is overwritten with the File.Move overload with overwrite
+		/// instead of deleting it before the move.
+		/// </summary>
+		/// <param name="tokens">The tokens of the script line.</param>
+		/// <param name="line">The script line.</param>
+		/// <param name="baseFolder">The application root folder.</param>
+		/// <param name="errors">The list of the errors occurred during the execution.</param>
+		private void RenFile(string[] tokens, string line, string baseFolder, List<string> errors)
+		{
+			try
+			{
+				CheckCommandArgumentNumber(tokens, 3, errors);
+
+				// The SPS scripts use the Windows path separator '\' that is not a separator on Linux and macOS.
+				string sourcePath = NormalizeScriptPathSeparators(tokens[1]);
+				string targetPath = NormalizeScriptPathSeparators(tokens[2]);
+
+				// Resolve path according to wildcards
+				List<string> pathList = FilesFoldersHelper.ResolveRelativePathWithWilcards(baseFolder, sourcePath);
+
+				foreach (string currentPath in pathList)
+				{
+					// Creates the full file name
+					string fullFileName1 = Path.Combine(baseFolder, currentPath);
+					string fullFileName2 = Path.Combine(baseFolder, targetPath); // Still can contain the wildcards
+
+					fullFileName2 = FilesFoldersHelper.ResolveTargetFileNameWithWildcards(fullFileName1, fullFileName2);
+
+					CheckCommandFilePaths(tokens, baseFolder, fullFileName1, errors);
+					CheckCommandFilePaths(tokens, baseFolder, fullFileName2, errors);
+
+					// Command
+					if (File.Exists(fullFileName1))
+					{
+						// Overwrite mode.
+						// The original engine deletes the target file before the move if it already exists.
+						File.Move(fullFileName1, fullFileName2, true);
+					}
+				}
+			}
+			catch (Exception ex)
+			{
+				if (_IsCheckingInError)
+				{
+					// Intentional error
+					errors.Add($"Script after install : error in '{line}'");
+				}
+				else
+				{
+					// Not intentional error
+					errors.Add($"Script after install : error in '{line}'{Environment.NewLine}Internal error: {ex.Message}");
+				}
+			}
+			finally
+			{
+				_IsCheckingInError = false;
+			}
+		}
+
+		#endregion
+
+		#region Cross platform path adaptation
+
+		/// <summary>
+		/// Normalizes the path separators used by the SPS scripts.
+		/// The SPS scripts use the Windows separator '\' that is not a separator on Linux and macOS.
+		/// On Windows the path is left unchanged.
+		/// </summary>
+		/// <param name="scriptPath">The path written in the script.</param>
+		private static string NormalizeScriptPathSeparators(string scriptPath)
+		{
+			if (string.IsNullOrEmpty(scriptPath) || OperatingSystem.IsWindows())
+			{
+				return scriptPath;
+			}
+
+			return scriptPath.Replace('\\', Path.DirectorySeparatorChar);
+		}
+
+		#endregion
+
+		#region Partial Checks
+
+		private bool _IsCheckingInError { get; set; }
+
+		/// <summary>
+		/// Checks the expected token number including the command.
+		/// </summary>
+		/// <param name="tokens"></param>
+		/// <param name="expectedTokenNumber"></param>
+		/// <param name="errors">The list of the errors occurred during the execution.</param>
+		private void CheckCommandArgumentNumber(string[] tokens, int expectedTokenNumber, List<string> errors)
+		{
+			if (tokens.Length != expectedTokenNumber)
+			{
+				_IsCheckingInError = true;
+				// The ending for the wordk argument/arguments
+				string stringEnding = expectedTokenNumber == 2 ? string.Empty : "s";
+				errors.Add($"The command {tokens[0]} expects {expectedTokenNumber - 1} argument{stringEnding} instead it received '{string.Join(" ", tokens)}'");
+				throw new Exception();
+			}
+		}
+
+		/// <summary>
+		/// Checks if the scripting file is inside the app root folder.
+		/// </summary>
+		/// <param name="tokens"></param>
+		/// <param name="fullPathBaseApp"></param>
+		/// <param name="fullPathScriptFile"></param>
+		/// <param name="errors">The list of the errors occurred during the execution.</param>
+		private void CheckCommandFilePaths(string[] tokens, string fullPathBaseApp, string fullPathScriptFile, List<string> errors)
+		{
+			// Checks if the folder is not outside the program root
+			if (!Path.GetFullPath(fullPathScriptFile).StartsWith(Path.GetFullPath(fullPathBaseApp), StringComparison.OrdinalIgnoreCase))
+			{
+				_IsCheckingInError = true;
+				errors.Add($"The file to script '{fullPathScriptFile}' can't be outside the application root folder {fullPathBaseApp}. ('{string.Join(" ", tokens)}')");
+				throw new Exception();
+			}
+		}
+
+		#endregion
 
 		private void CopyFolder(string sourceFolder, string targetFolder)
 		{
