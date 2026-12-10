@@ -204,18 +204,17 @@ namespace SyMenuCLI.Tests
 		}
 
 		[Fact]
-		public async Task ReplaceText_AppendDoesNotEndTheReplaceModeLikeTheOriginal()
+		public async Task ReplaceText_AppendEndsTheReplaceModeAndTheScriptContinues()
 		{
-			// The original engine does not reset the replace text mode after an append,
-			// so the following lines of the script are appended to the file too instead of being executed.
-			// The CLI keeps the same behavior so a possible bug is easier to find in both projects.
+			// After an append the replace text mode is ended, so the following lines of the script are executed.
 			CreateFile("file1.ini", "a=1");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\n\nnew=line\nMakeDir Appended\n\nlast");
+			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\n\nnew=line\nMakeDir Appended\n\nMakeDir Last");
 
 			Assert.Empty(result.Errors);
-			Assert.Equal("a=1" + Environment.NewLine + "new=line" + Environment.NewLine + "MakeDir Appended" + Environment.NewLine + Environment.NewLine + "last", Read("file1.ini"));
-			Assert.False(DirExists("Appended"));
+			Assert.Equal("a=1" + Environment.NewLine + "new=line", Read("file1.ini"));
+			Assert.True(DirExists("Appended"));
+			Assert.True(DirExists("Last"));
 		}
 
 		[Fact]

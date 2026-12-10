@@ -138,6 +138,7 @@ namespace SyMenuCLI.Infrastructure.Scripting
 						case "createfilestart":
 							isScriptStopped = CreateFileStartCreateFile(tokens.ToArray(), line, baseFolder, errors, ref isInFileCreation, ref createFileData);
 							break;
+						// Given the low frequency with which it is used, its elimination should be evaluated.
 						// Replace a line inside a text file.
 						// Example: ReplaceText file.ini
 						//   text to replace
@@ -628,9 +629,6 @@ namespace SyMenuCLI.Infrastructure.Scripting
 
 		/// <summary>
 		/// Processes one of the two lines that follow the ReplaceText command.
-		/// 
-		/// As in the original engine, when the first line is empty the second line is appended to the file
-		/// and the replace text mode is not ended, so the following lines of the script are appended to the file too.
 		/// </summary>
 		/// <param name="replaceTextData">The data of the text replacement.</param>
 		/// <param name="line">The script line.</param>
@@ -655,6 +653,8 @@ namespace SyMenuCLI.Infrastructure.Scripting
 					// It's the second line but there is not a first line.
 					// The line must be appended to the file
 					File.AppendAllText(replaceTextData.FileName, Environment.NewLine + line);
+
+					isInReplaceText = false;
 					return false;
 				}
 
