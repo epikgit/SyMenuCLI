@@ -38,6 +38,9 @@ namespace SyMenuCLI.Domain.Entities
 		[XmlElement("ProgramPublisherWebSite")]
 		public string ProgramPublisherWebSite { get; set; }
 
+		[XmlElement("Platform")]
+		public string Platform { get; set; }
+
 		[XmlElement("PackerFormat")]
 		public string PackerFormat { get; set; }
 
@@ -46,6 +49,9 @@ namespace SyMenuCLI.Domain.Entities
 
 		[XmlArrayItem("Exe", IsNullable = false)]
 		public SPSSchemaExe[] MainExeNames { get; set; }
+
+		[XmlElement("HasCommandLine")]
+		public bool HasCommandLine { get; set; }
 
 		[XmlElement("ScriptBeforeInstall")]
 		public string ScriptBeforeInstall { get; set; }
