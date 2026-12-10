@@ -30,53 +30,63 @@ namespace SyMenuCLI.Infrastructure.Scripting
 
 				string baseFolder = applicationFolder;
 				bool isInFileCreation = false;
-				string fileCreationPath = string.Empty;
-				string fileCreationEncoding = "ANSI";
-				StringBuilder fileCreationBody = new StringBuilder();
+				CreateFileData createFileData = null;
 				bool isInReplaceText = false;
-				string replaceTextPath = string.Empty;
+				ReplaceTextData replaceTextData = null;
 
 				string[] lines = script.Split(new string[] { "\r\n", "\n" }, StringSplitOptions.None);
 				bool isScriptStopped = false;
 				foreach (string rawLine in lines)
 				{
 					string line = rawLine;
-					if (string.IsNullOrWhiteSpace(line))
-					{
-						continue;
-					}
 
+					// Replaces text
+					// The empty lines are not excluded before this point because an empty line with ReplaceText can be used as a text to be appended
 					if (isInReplaceText)
 					{
-						List<string> replaceTokens = Tokenize(line);
-						if (replaceTokens.Count >= 2)
+						isScriptStopped = ReplaceTextAction(replaceTextData, line, errors, ref isInReplaceText);
+						if (isScriptStopped)
 						{
-							replaceTextPath = Path.Combine(baseFolder, replaceTokens[1]);
+							break;
 						}
-						isInReplaceText = false;
 						continue;
 					}
 
+					// If it's an empty entry it ignores it
+					if (string.IsNullOrEmpty(line))
+					{
+						continue;
+					}
+
+					// Checks for comment
 					if (line.StartsWith("#", StringComparison.Ordinal))
 					{
 						continue;
 					}
 
+					// If it is in file creation it add the content to the file
 					if (isInFileCreation)
 					{
-						if (line.Trim().Equals("CreateFileEnd", StringComparison.OrdinalIgnoreCase))
+						if (line.ToLower() == "createfileend")
 						{
+							isScriptStopped = CreateFileEnd(createFileData, line, errors);
 							isInFileCreation = false;
+							if (isScriptStopped)
+							{
+								break;
+							}
 							continue;
 						}
 
 						string lineContent = line;
+
+						// If the line content to write starts with \#, it de-escapes the #.
 						if (lineContent.StartsWith("\\#", StringComparison.Ordinal))
 						{
 							lineContent = lineContent.Substring(1);
 						}
 
-						fileCreationBody.AppendLine(lineContent);
+						CreateFileAddText(createFileData, lineContent);
 						continue;
 					}
 
@@ -89,11 +99,15 @@ namespace SyMenuCLI.Infrastructure.Scripting
 					string command = tokens[0].Trim().ToLower();
 					switch (command)
 					{
+						// Creates a new folder
+						// Example: MakeDir "Temp Folder"
 						case "makedir":
-							ExecuteFolderCommand(tokens, "MakeDir", baseFolder, errors);
+							isScriptStopped = MakeDir(tokens.ToArray(), line, baseFolder, errors);
 							break;
+						// Delete a folder and all its elements
+						// Example: RemoveDir "Temp Folder"
 						case "removedir":
-							ExecuteFolderCommand(tokens, "RemoveDir", baseFolder, errors);
+							isScriptStopped = RemoveDir(tokens.ToArray(), line, baseFolder, errors);
 							break;
 						// Rename a folder or move it or both
 						// Example: RenDir Folder FolderRenamed
@@ -111,15 +125,25 @@ namespace SyMenuCLI.Infrastructure.Scripting
 						case "copyfile":
 							isScriptStopped = RenFileCopyFile(tokens.ToArray(), line, baseFolder, errors);
 							break;
+						// Delete a file.
+						// Example: DelFile file.ini
 						case "delfile":
-							ExecuteFileCommand(tokens, "DelFile", baseFolder, errors);
+							isScriptStopped = DelFile(tokens.ToArray(), line, baseFolder, isNewInstall, errors);
 							break;
+						// Create an empty text file. By default the encoding will be ANSI
+						// Example: CreateFile file.ini
 						case "createfile":
+						// Create a text file with a content. By default the encoding will be ANSI
+						// Example: CreateFileStart file.ini
 						case "createfilestart":
-							ExecuteCreateFileCommand(tokens, ref isInFileCreation, ref fileCreationPath, ref fileCreationBody, ref fileCreationEncoding, errors, command);
+							isScriptStopped = CreateFileStartCreateFile(tokens.ToArray(), line, baseFolder, errors, ref isInFileCreation, ref createFileData);
 							break;
+						// Replace a line inside a text file.
+						// Example: ReplaceText file.ini
+						//   text to replace
+						//   new text
 						case "replacetext":
-							ExecuteReplaceTextCommand(tokens, ref isInReplaceText, ref replaceTextPath, errors);
+							isScriptStopped = ReplaceTextInitialize(tokens.ToArray(), line, baseFolder, errors, ref isInReplaceText, ref replaceTextData);
 							break;
 						case "addvar":
 							AddEnvVarOperation(tokens, envVarOperations, true);
@@ -137,146 +161,13 @@ namespace SyMenuCLI.Infrastructure.Scripting
 
 					if (isScriptStopped)
 					{
-						// A real RenFile, CopyFile, RenDir or CopyDir error stops the whole script, as in the original engine.
+						// A real error in one of the aligned commands stops the whole script, as in the original engine.
 						break;
 					}
 				}
 
 				return new SPSAfterInstallScriptResult { Errors = errors, EnvVarOperations = envVarOperations };
 			}, cancellationToken);
-		}
-
-		private void ExecuteFolderCommand(List<string> tokens, string command, string baseFolder, List<string> errors)
-		{
-			if (tokens.Count < 2)
-			{
-				errors.Add($"The script after install command '{command}' expects at least one argument.");
-				return;
-			}
-
-			string sourcePath = Path.Combine(baseFolder, tokens[1]);
-
-			if (command.Equals("makedir", StringComparison.OrdinalIgnoreCase))
-			{
-				if (!Directory.Exists(sourcePath))
-				{
-					Directory.CreateDirectory(sourcePath);
-				}
-				return;
-			}
-
-			if (command.Equals("removedir", StringComparison.OrdinalIgnoreCase))
-			{
-				if (Directory.Exists(sourcePath))
-				{
-					Directory.Delete(sourcePath, true);
-				}
-				return;
-			}
-
-			errors.Add($"The script after install command '{command}' is not supported.");
-		}
-
-		private void ExecuteFileCommand(List<string> tokens, string command, string baseFolder, List<string> errors)
-		{
-			if (tokens.Count < 2)
-			{
-				errors.Add($"The script after install command '{command}' expects at least one argument.");
-				return;
-			}
-
-			string sourcePath = Path.Combine(baseFolder, tokens[1]);
-
-			if (command.Equals("delfile", StringComparison.OrdinalIgnoreCase))
-			{
-				if (File.Exists(sourcePath))
-				{
-					File.Delete(sourcePath);
-				}
-				return;
-			}
-
-			errors.Add($"The script after install command '{command}' is not supported.");
-		}
-
-		private void ExecuteCreateFileCommand(List<string> tokens, ref bool isInFileCreation, ref string fileCreationPath, ref StringBuilder fileCreationBody, ref string fileCreationEncoding, List<string> errors, string command)
-		{
-			if (tokens.Count < 2)
-			{
-				errors.Add("The script after install create file commands expect at least one argument.");
-				return;
-			}
-
-			string fullPath = Path.Combine(string.Empty, tokens[1]);
-			fileCreationPath = fullPath;
-
-			if (tokens.Count >= 3 && tokens[2].Equals("/utf8", StringComparison.OrdinalIgnoreCase))
-			{
-				fileCreationEncoding = "UTF8";
-			}
-			else
-			{
-				fileCreationEncoding = "ANSI";
-			}
-
-			if (!isInFileCreation)
-			{
-				isInFileCreation = true;
-				fileCreationBody = new StringBuilder();
-				if (command.Equals("createfilestart", StringComparison.OrdinalIgnoreCase))
-				{
-					isInFileCreation = true;
-				}
-				else
-				{
-					File.WriteAllText(fullPath, string.Empty, fileCreationEncoding.Equals("UTF8", StringComparison.OrdinalIgnoreCase) ? System.Text.Encoding.UTF8 : System.Text.Encoding.ASCII);
-					isInFileCreation = false;
-				}
-			}
-		}
-
-		private void ExecuteReplaceTextCommand(List<string> tokens, ref bool isInReplaceText, ref string replaceTextPath, List<string> errors)
-		{
-			if (tokens.Count < 2)
-			{
-				errors.Add("The script after install replace text command expects at least one argument.");
-				return;
-			}
-
-			replaceTextPath = Path.Combine(string.Empty, tokens[1]);
-			isInReplaceText = true;
-
-			string[] fileLines = File.ReadAllLines(replaceTextPath);
-			string secondLine = tokens.Count >= 3 ? tokens[2] : string.Empty;
-
-			if (secondLine == string.Empty)
-			{
-				isInReplaceText = false;
-				return;
-			}
-
-			string firstLine = tokens.Count >= 3 ? tokens[2] : string.Empty;
-			if (tokens.Count < 3)
-			{
-				isInReplaceText = false;
-				return;
-			}
-
-			StringBuilder targetLines = new StringBuilder();
-			foreach (string currentLine in fileLines)
-			{
-				if (currentLine.StartsWith(firstLine, StringComparison.OrdinalIgnoreCase))
-				{
-					targetLines.AppendLine(secondLine);
-				}
-				else
-				{
-					targetLines.AppendLine(currentLine);
-				}
-			}
-
-			File.WriteAllText(replaceTextPath, targetLines.ToString());
-			isInReplaceText = false;
 		}
 
 		private void AddEnvVarOperation(List<string> tokens, List<SPSEnvVarOperation> envVarOperations, bool isAdd)
@@ -298,6 +189,123 @@ namespace SyMenuCLI.Infrastructure.Scripting
 		}
 
 		#region Folder commands
+
+		/// <summary>
+		/// MakeDir - Creates a new folder
+		/// 
+		/// It follows the MakeDir logic of the original SPS scripting engine (SPSScriptingEngine).
+		/// </summary>
+		/// <param name="tokens">The tokens of the script line.</param>
+		/// <param name="line">The script line.</param>
+		/// <param name="baseFolder">The application root folder.</param>
+		/// <param name="errors">The list of the errors occurred during the execution.</param>
+		/// <returns>True if the command failed with a real error and the script execution must stop; otherwise false.
+		/// An already existing folder is not an error.</returns>
+		private bool MakeDir(string[] tokens, string line, string baseFolder, List<string> errors)
+		{
+			bool isError = false;
+
+			try
+			{
+				CheckCommandArgumentNumber(tokens, 2, errors);
+
+				// The SPS scripts use the Windows path separator '\' that is not a separator on Linux and macOS.
+				string folderPath = NormalizeScriptPathSeparators(tokens[1]);
+
+				// Creates the full path
+				string fullFolderName = Path.Combine(baseFolder, folderPath);
+
+				CheckCommandFolderPaths(tokens, baseFolder, fullFolderName, errors);
+
+				// Command
+				if (!Directory.Exists(fullFolderName))
+				{
+					Directory.CreateDirectory(fullFolderName);
+				}
+			}
+			catch (Exception ex)
+			{
+				isError = true;
+
+				if (_IsCheckingInError)
+				{
+					// Intentional error
+					errors.Add($"Script after install : error in '{line}'");
+				}
+				else
+				{
+					// Not intentional error
+					errors.Add($"Script after install : error in '{line}'{Environment.NewLine}Internal error: {ex.Message}");
+				}
+			}
+			finally
+			{
+				_IsCheckingInError = false;
+			}
+
+			return isError;
+		}
+
+		/// <summary>
+		/// RemoveDir - Delete a folder and all its elements
+		/// 
+		/// It follows the RemoveDir logic of the original SPS scripting engine (SPSScriptingEngine).
+		/// </summary>
+		/// <param name="tokens">The tokens of the script line.</param>
+		/// <param name="line">The script line.</param>
+		/// <param name="baseFolder">The application root folder.</param>
+		/// <param name="errors">The list of the errors occurred during the execution.</param>
+		/// <returns>True if the command failed with a real error and the script execution must stop; otherwise false.
+		/// A missing folder is not an error.</returns>
+		private bool RemoveDir(string[] tokens, string line, string baseFolder, List<string> errors)
+		{
+			bool isError = false;
+
+			try
+			{
+				CheckCommandArgumentNumber(tokens, 2, errors);
+
+				// The SPS scripts use the Windows path separator '\' that is not a separator on Linux and macOS.
+				string folderPath = NormalizeScriptPathSeparators(tokens[1]);
+
+				// Resolve path according to wildcards
+				List<string> pathList = FilesFoldersHelper.ResolveRelativePathWithWilcards(baseFolder, folderPath);
+
+				foreach (string currentPath in pathList)
+				{
+					// Creates the full path
+					string fullFolderName = Path.Combine(baseFolder, currentPath);
+
+					CheckCommandFolderPaths(tokens, baseFolder, fullFolderName, errors);
+
+					if (Directory.Exists(fullFolderName))
+					{
+						FilesFoldersHelper.SafelyDeleteFolder(new DirectoryInfo(fullFolderName));
+					}
+				}
+			}
+			catch (Exception ex)
+			{
+				isError = true;
+
+				if (_IsCheckingInError)
+				{
+					// Intentional error
+					errors.Add($"Script after install : error in '{line}'");
+				}
+				else
+				{
+					// Not intentional error
+					errors.Add($"Script after install : error in '{line}'{Environment.NewLine}Internal error: {ex.Message}");
+				}
+			}
+			finally
+			{
+				_IsCheckingInError = false;
+			}
+
+			return isError;
+		}
 
 		/// <summary>
 		/// RenDir - Rename a folder or move it or both
@@ -378,6 +386,309 @@ namespace SyMenuCLI.Infrastructure.Scripting
 		#endregion
 
 		#region File commands
+
+		/// <summary>
+		/// DelFile - Delete a file. If the optional parameter /onFirstInstall is set, the file will be deleted just during the first install, not during an update.
+		/// 
+		/// It follows the DelFile logic of the original SPS scripting engine (SPSScriptingEngine).
+		/// </summary>
+		/// <param name="tokens">The tokens of the script line.</param>
+		/// <param name="line">The script line.</param>
+		/// <param name="baseFolder">The application root folder.</param>
+		/// <param name="isNewInstall">True if it is a new install, false if it is an update.</param>
+		/// <param name="errors">The list of the errors occurred during the execution.</param>
+		/// <returns>True if the command failed with a real error and the script execution must stop; otherwise false.
+		/// A missing file is not an error.</returns>
+		private bool DelFile(string[] tokens, string line, string baseFolder, bool isNewInstall, List<string> errors)
+		{
+			bool isError = false;
+
+			try
+			{
+				CheckCommandArgumentNumberAtLeast(tokens, 2, errors);
+
+				// Checks if the optional parameter /onFirstInstall is set.
+				if (tokens.Length > 2)
+				{
+					// If it is set and it is not a new install it continues to the next command.
+					if (tokens[2].ToLower() == "/onfirstinstall" && !isNewInstall)
+					{
+						return false;
+					}
+				}
+
+				// The SPS scripts use the Windows path separator '\' that is not a separator on Linux and macOS.
+				string filePath = NormalizeScriptPathSeparators(tokens[1]);
+
+				// Resolve path according to wildcards
+				List<string> pathList = FilesFoldersHelper.ResolveRelativePathWithWilcards(baseFolder, filePath);
+
+				foreach (string currentPath in pathList)
+				{
+					// Creates the full file name
+					string fullFileName = Path.Combine(baseFolder, currentPath);
+
+					CheckCommandFilePaths(tokens, baseFolder, fullFileName, errors);
+
+					// Command
+					if (File.Exists(fullFileName))
+					{
+						File.Delete(fullFileName);
+					}
+				}
+			}
+			catch (Exception ex)
+			{
+				isError = true;
+
+				if (_IsCheckingInError)
+				{
+					// Intentional error
+					errors.Add($"Script after install : error in '{line}'");
+				}
+				else
+				{
+					// Not intentional error
+					errors.Add($"Script after install : error in '{line}'{Environment.NewLine}Internal error: {ex.Message}");
+				}
+			}
+			finally
+			{
+				_IsCheckingInError = false;
+			}
+
+			return isError;
+		}
+
+		/// <summary>
+		/// CreateFile - Create an empty text file. By default the encoding is ANSI but it can be changed. If the file already exists the creation is ignored.
+		/// CreateFileStart - Start the creation of a text file with a content. The file is written when the CreateFileEnd line is found.
+		/// 
+		/// It follows the CreateFile and CreateFileStart logic of the original SPS scripting engine (SPSScriptingEngine).
+		/// As in the original, ANSI is Encoding.ASCII and UTF8 is Encoding.UTF8 (with BOM).
+		/// </summary>
+		/// <param name="tokens">The tokens of the script line.</param>
+		/// <param name="line">The script line.</param>
+		/// <param name="baseFolder">The application root folder.</param>
+		/// <param name="errors">The list of the errors occurred during the execution.</param>
+		/// <param name="isInFileCreation">It is set to true when CreateFileStart succeeds, so the next lines are the file content.</param>
+		/// <param name="createFileData">The data of the file to create.</param>
+		/// <returns>True if the command failed with a real error and the script execution must stop; otherwise false.</returns>
+		private bool CreateFileStartCreateFile(string[] tokens, string line, string baseFolder, List<string> errors, ref bool isInFileCreation, ref CreateFileData createFileData)
+		{
+			bool isError = false;
+
+			try
+			{
+				string command = tokens[0].ToLower();
+
+				CheckCommandArgumentNumberAtLeast(tokens, 2, errors);
+
+				// The SPS scripts use the Windows path separator '\' that is not a separator on Linux and macOS.
+				string filePath = NormalizeScriptPathSeparators(tokens[1]);
+
+				// Creates the full file name
+				string fullFileName = Path.Combine(baseFolder, filePath);
+
+				CheckCommandFilePaths(tokens, baseFolder, fullFileName, errors);
+
+				var encoding = Encoding.ASCII;
+
+				if (tokens.Length > 2)
+				{
+					switch (tokens[2].ToLower())
+					{
+						case "/ansi":
+							encoding = Encoding.ASCII;
+							break;
+						case "/utf8":
+							encoding = Encoding.UTF8;
+							break;
+					}
+				}
+
+				createFileData = CreateFileInitialize(fullFileName, encoding);
+
+				// Command
+				if (command == "createfile")
+				{
+					CreateFileFlush(createFileData);
+				}
+
+				// Command
+				if (command == "createfilestart")
+				{
+					isInFileCreation = true;
+				}
+			}
+			catch (Exception ex)
+			{
+				isError = true;
+
+				if (_IsCheckingInError)
+				{
+					// Intentional error
+					errors.Add($"Script after install : error in '{line}'");
+				}
+				else
+				{
+					// Not intentional error
+					errors.Add($"Script after install : error in '{line}'{Environment.NewLine}Internal error: {ex.Message}");
+				}
+			}
+			finally
+			{
+				_IsCheckingInError = false;
+			}
+
+			return isError;
+		}
+
+		/// <summary>
+		/// CreateFileEnd - Ends the creation of the text file started by CreateFileStart and writes it.
+		/// </summary>
+		/// <param name="createFileData">The data of the file to create.</param>
+		/// <param name="line">The script line.</param>
+		/// <param name="errors">The list of the errors occurred during the execution.</param>
+		/// <returns>True if the file writing failed and the script execution must stop; otherwise false.</returns>
+		private bool CreateFileEnd(CreateFileData createFileData, string line, List<string> errors)
+		{
+			bool isError = false;
+
+			try
+			{
+				CreateFileFlush(createFileData);
+			}
+			catch (Exception ex)
+			{
+				isError = true;
+
+				// Not intentional error
+				errors.Add($"Script after install : error in '{line}'{Environment.NewLine}Internal error: {ex.Message}");
+			}
+
+			return isError;
+		}
+
+		/// <summary>
+		/// ReplaceText - Replace the first line inside a text file with the second line.
+		/// If the first line is empty the second line will be appended to the file.
+		/// 
+		/// It follows the ReplaceText logic of the original SPS scripting engine (SPSScriptingEngine).
+		/// The two lines that follow the command are read by ReplaceTextAction.
+		/// </summary>
+		/// <param name="tokens">The tokens of the script line.</param>
+		/// <param name="line">The script line.</param>
+		/// <param name="baseFolder">The application root folder.</param>
+		/// <param name="errors">The list of the errors occurred during the execution.</param>
+		/// <param name="isInReplaceText">It is set to true when ReplaceText succeeds, so the next lines are the text to replace and the replacing text.</param>
+		/// <param name="replaceTextData">The data of the text replacement.</param>
+		/// <returns>True if the command failed with a real error and the script execution must stop; otherwise false.</returns>
+		private bool ReplaceTextInitialize(string[] tokens, string line, string baseFolder, List<string> errors, ref bool isInReplaceText, ref ReplaceTextData replaceTextData)
+		{
+			bool isError = false;
+
+			try
+			{
+				CheckCommandArgumentNumberAtLeast(tokens, 2, errors);
+
+				// The SPS scripts use the Windows path separator '\' that is not a separator on Linux and macOS.
+				string filePath = NormalizeScriptPathSeparators(tokens[1]);
+
+				// Creates the full file name
+				string fullFileName = Path.Combine(baseFolder, filePath);
+
+				CheckCommandFilePaths(tokens, baseFolder, fullFileName, errors);
+
+				replaceTextData = new ReplaceTextData { FileName = fullFileName, FirstLine = null };
+				isInReplaceText = true;
+			}
+			catch (Exception ex)
+			{
+				isError = true;
+
+				if (_IsCheckingInError)
+				{
+					// Intentional error
+					errors.Add($"Script after install : error in '{line}'");
+				}
+				else
+				{
+					// Not intentional error
+					errors.Add($"Script after install : error in '{line}'{Environment.NewLine}Internal error: {ex.Message}");
+				}
+			}
+			finally
+			{
+				_IsCheckingInError = false;
+			}
+
+			return isError;
+		}
+
+		/// <summary>
+		/// Processes one of the two lines that follow the ReplaceText command.
+		/// 
+		/// As in the original engine, when the first line is empty the second line is appended to the file
+		/// and the replace text mode is not ended, so the following lines of the script are appended to the file too.
+		/// </summary>
+		/// <param name="replaceTextData">The data of the text replacement.</param>
+		/// <param name="line">The script line.</param>
+		/// <param name="errors">The list of the errors occurred during the execution.</param>
+		/// <param name="isInReplaceText">It is set to false when the text has been replaced.</param>
+		/// <returns>True if the text replacement failed and the script execution must stop; otherwise false.</returns>
+		private bool ReplaceTextAction(ReplaceTextData replaceTextData, string line, List<string> errors, ref bool isInReplaceText)
+		{
+			bool isError = false;
+
+			try
+			{
+				if (replaceTextData.FirstLine == null)
+				{
+					// It's the first line
+					replaceTextData.FirstLine = line;
+					return false;
+				}
+
+				if (replaceTextData.FirstLine == string.Empty)
+				{
+					// It's the second line but there is not a first line.
+					// The line must be appended to the file
+					File.AppendAllText(replaceTextData.FileName, Environment.NewLine + line);
+					return false;
+				}
+
+				// It's the second line
+				// It tries to replace the first line 
+				string[] lines = File.ReadAllLines(replaceTextData.FileName);
+				StringBuilder targetLines = new StringBuilder(100);
+
+				foreach (var token in lines)
+				{
+					if (token.StartsWith(replaceTextData.FirstLine, StringComparison.OrdinalIgnoreCase))
+					{
+						targetLines.AppendLine(line);
+					}
+					else
+					{
+						targetLines.AppendLine(token);
+					}
+				}
+
+				File.WriteAllText(replaceTextData.FileName, targetLines.ToString());
+
+				isInReplaceText = false;
+			}
+			catch (Exception ex)
+			{
+				isError = true;
+
+				// Not intentional error
+				errors.Add($"Script after install : error in '{line}'{Environment.NewLine}Internal error: {ex.Message}");
+			}
+
+			return isError;
+		}
 
 		/// <summary>
 		/// RenFile - Rename a file or move it or both. Overwrite mode.
@@ -463,6 +774,56 @@ namespace SyMenuCLI.Infrastructure.Scripting
 
 		#endregion
 
+		#region CreateFile command
+
+		/// <summary>
+		/// The data of the file to create with CreateFile or CreateFileStart.
+		/// </summary>
+		private class CreateFileData
+		{
+			public string FullFileName { get; set; }
+			public Encoding Encoding { get; set; }
+			public StringBuilder Body { get; set; }
+		}
+
+		private CreateFileData CreateFileInitialize(string fullFileName, Encoding encoding)
+		{
+			return new CreateFileData { FullFileName = fullFileName, Encoding = encoding, Body = new StringBuilder() };
+		}
+
+		private void CreateFileAddText(CreateFileData createFileData, string text)
+		{
+			createFileData.Body.AppendLine(text);
+		}
+
+		private void CreateFileFlush(CreateFileData createFileData)
+		{
+			// If the file already exists the creation is ignored
+			if (!File.Exists(createFileData.FullFileName))
+			{
+				using (StreamWriter sw = new StreamWriter(createFileData.FullFileName, false, createFileData.Encoding))
+				{
+					sw.WriteLine(createFileData.Body.ToString());
+					sw.Close();
+				}
+			}
+		}
+
+		#endregion
+
+		#region ReplaceText command
+
+		/// <summary>
+		/// The data of the text replacement of the ReplaceText command.
+		/// </summary>
+		private class ReplaceTextData
+		{
+			public string FileName { get; set; }
+			public string FirstLine { get; set; }
+		}
+
+		#endregion
+
 		#region Cross platform path adaptation
 
 		/// <summary>
@@ -496,6 +857,24 @@ namespace SyMenuCLI.Infrastructure.Scripting
 		private void CheckCommandArgumentNumber(string[] tokens, int expectedTokenNumber, List<string> errors)
 		{
 			if (tokens.Length != expectedTokenNumber)
+			{
+				_IsCheckingInError = true;
+				// The ending for the wordk argument/arguments
+				string stringEnding = expectedTokenNumber == 2 ? string.Empty : "s";
+				errors.Add($"The command {tokens[0]} expects {expectedTokenNumber - 1} argument{stringEnding} instead it received '{string.Join(" ", tokens)}'");
+				throw new Exception();
+			}
+		}
+
+		/// <summary>
+		/// Checks the expected token number and return true if the real number is equal or greater.
+		/// </summary>
+		/// <param name="tokens"></param>
+		/// <param name="expectedTokenNumber"></param>
+		/// <param name="errors">The list of the errors occurred during the execution.</param>
+		private void CheckCommandArgumentNumberAtLeast(string[] tokens, int expectedTokenNumber, List<string> errors)
+		{
+			if (tokens.Length < expectedTokenNumber)
 			{
 				_IsCheckingInError = true;
 				// The ending for the wordk argument/arguments
