@@ -95,19 +95,21 @@ namespace SyMenuCLI.Infrastructure.Scripting
 						case "removedir":
 							ExecuteFolderCommand(tokens, "RemoveDir", baseFolder, errors);
 							break;
+						// Rename a folder or move it or both
+						// Example: RenDir Folder FolderRenamed
 						case "rendir":
-							ExecuteFolderCommand(tokens, "RenDir", baseFolder, errors);
-							break;
+						// Copy an entire dir. Overwrite mode.
+						// Example: CopyDir SourceDir TargetDir
 						case "copydir":
-							ExecuteFolderCommand(tokens, "CopyDir", baseFolder, errors);
+							isScriptStopped = RenDirCopyDir(tokens.ToArray(), line, baseFolder, errors);
 							break;
 						// Rename a file or move it or both. Overwrite mode.
 						// Example: RenFile File FileRenamed
 						case "renfile":
-							isScriptStopped = RenFile(tokens.ToArray(), line, baseFolder, errors);
-							break;
+						// Copy a file. Overwrite mode.
+						// Example: CopyFile SourceFile TargetFile
 						case "copyfile":
-							ExecuteFileCommand(tokens, "CopyFile", baseFolder, errors);
+							isScriptStopped = RenFileCopyFile(tokens.ToArray(), line, baseFolder, errors);
 							break;
 						case "delfile":
 							ExecuteFileCommand(tokens, "DelFile", baseFolder, errors);
@@ -135,7 +137,7 @@ namespace SyMenuCLI.Infrastructure.Scripting
 
 					if (isScriptStopped)
 					{
-						// A real RenFile error stops the whole script, as in the original engine.
+						// A real RenFile, CopyFile, RenDir or CopyDir error stops the whole script, as in the original engine.
 						break;
 					}
 				}
@@ -153,7 +155,6 @@ namespace SyMenuCLI.Infrastructure.Scripting
 			}
 
 			string sourcePath = Path.Combine(baseFolder, tokens[1]);
-			string targetPath = tokens.Count >= 3 ? Path.Combine(baseFolder, tokens[2]) : null;
 
 			if (command.Equals("makedir", StringComparison.OrdinalIgnoreCase))
 			{
@@ -173,24 +174,6 @@ namespace SyMenuCLI.Infrastructure.Scripting
 				return;
 			}
 
-			if (command.Equals("rendir", StringComparison.OrdinalIgnoreCase))
-			{
-				if (Directory.Exists(sourcePath) && Directory.Exists(targetPath))
-				{
-					Directory.Move(sourcePath, targetPath);
-				}
-				return;
-			}
-
-			if (command.Equals("copydir", StringComparison.OrdinalIgnoreCase))
-			{
-				if (Directory.Exists(sourcePath) && Directory.Exists(targetPath))
-				{
-					CopyFolder(sourcePath, targetPath);
-				}
-				return;
-			}
-
 			errors.Add($"The script after install command '{command}' is not supported.");
 		}
 
@@ -203,16 +186,6 @@ namespace SyMenuCLI.Infrastructure.Scripting
 			}
 
 			string sourcePath = Path.Combine(baseFolder, tokens[1]);
-			string targetPath = tokens.Count >= 3 ? Path.Combine(baseFolder, tokens[2]) : null;
-
-			if (command.Equals("copyfile", StringComparison.OrdinalIgnoreCase))
-			{
-				if (File.Exists(sourcePath) && File.Exists(targetPath))
-				{
-					File.Copy(sourcePath, targetPath, true);
-				}
-				return;
-			}
 
 			if (command.Equals("delfile", StringComparison.OrdinalIgnoreCase))
 			{
@@ -324,14 +297,95 @@ namespace SyMenuCLI.Infrastructure.Scripting
 				.ToList();
 		}
 
+		#region Folder commands
+
+		/// <summary>
+		/// RenDir - Rename a folder or move it or both
+		/// CopyDir - Copy an entire dir. Overwrite mode.
+		/// 
+		/// It follows the RenDir and CopyDir logic of the original SPS scripting engine (SPSScriptingEngine).
+		/// As in the original, the target folder is deleted with SafelyDeleteFolder when both the target and the source folder exist,
+		/// because Directory.Move has no overload with overwrite.
+		/// </summary>
+		/// <param name="tokens">The tokens of the script line.</param>
+		/// <param name="line">The script line.</param>
+		/// <param name="baseFolder">The application root folder.</param>
+		/// <param name="errors">The list of the errors occurred during the execution.</param>
+		/// <returns>True if the command failed with a real error and the script execution must stop; otherwise false.
+		/// A missing source folder is not an error.</returns>
+		private bool RenDirCopyDir(string[] tokens, string line, string baseFolder, List<string> errors)
+		{
+			bool isError = false;
+
+			try
+			{
+				string command = tokens[0].ToLower();
+
+				CheckCommandArgumentNumber(tokens, 3, errors);
+
+				// The SPS scripts use the Windows path separator '\' that is not a separator on Linux and macOS.
+				string sourcePath = NormalizeScriptPathSeparators(tokens[1]);
+				string targetPath = NormalizeScriptPathSeparators(tokens[2]);
+
+				// Creates the full folder name
+				string fullFolderName1 = Path.Combine(baseFolder, sourcePath);
+				string fullFolderName2 = Path.Combine(baseFolder, targetPath);
+
+				CheckCommandFolderPaths(tokens, baseFolder, fullFolderName1, errors);
+				CheckCommandFolderPaths(tokens, baseFolder, fullFolderName2, errors);
+
+				// Delete the target dir if it already exists (overwrite mode)
+				if (Directory.Exists(fullFolderName2) && Directory.Exists(fullFolderName1))
+				{
+					FilesFoldersHelper.SafelyDeleteFolder(new DirectoryInfo(fullFolderName2));
+				}
+
+				// Command
+				if (command == "rendir" && Directory.Exists(fullFolderName1))
+				{
+					Directory.Move(fullFolderName1, fullFolderName2);
+				}
+
+				// Command
+				if (command == "copydir" && Directory.Exists(fullFolderName1))
+				{
+					FilesFoldersHelper.CopyFilesAndSubFromFolderToFolder(new DirectoryInfo(fullFolderName1), new DirectoryInfo(fullFolderName2));
+				}
+			}
+			catch (Exception ex)
+			{
+				isError = true;
+
+				if (_IsCheckingInError)
+				{
+					// Intentional error
+					errors.Add($"Script after install : error in '{line}'");
+				}
+				else
+				{
+					// Not intentional error
+					errors.Add($"Script after install : error in '{line}'{Environment.NewLine}Internal error: {ex.Message}");
+				}
+			}
+			finally
+			{
+				_IsCheckingInError = false;
+			}
+
+			return isError;
+		}
+
+		#endregion
+
 		#region File commands
 
 		/// <summary>
 		/// RenFile - Rename a file or move it or both. Overwrite mode.
+		/// CopyFile - Copy a file. Overwrite mode.
 		/// 
-		/// It follows the RenFile logic of the original SPS scripting engine (SPSScriptingEngine).
-		/// Unlike the original, the target file is overwritten with the File.Move overload with overwrite
-		/// instead of deleting it before the move.
+		/// It follows the RenFile and CopyFile logic of the original SPS scripting engine (SPSScriptingEngine).
+		/// Unlike the original, the target file is overwritten with the File.Move or File.Copy overload with overwrite
+		/// instead of deleting it before the move or the copy.
 		/// </summary>
 		/// <param name="tokens">The tokens of the script line.</param>
 		/// <param name="line">The script line.</param>
@@ -339,12 +393,14 @@ namespace SyMenuCLI.Infrastructure.Scripting
 		/// <param name="errors">The list of the errors occurred during the execution.</param>
 		/// <returns>True if the command failed with a real error and the script execution must stop; otherwise false.
 		/// A missing source file is not an error.</returns>
-		private bool RenFile(string[] tokens, string line, string baseFolder, List<string> errors)
+		private bool RenFileCopyFile(string[] tokens, string line, string baseFolder, List<string> errors)
 		{
 			bool isError = false;
 
 			try
 			{
+				string command = tokens[0].ToLower();
+
 				CheckCommandArgumentNumber(tokens, 3, errors);
 
 				// The SPS scripts use the Windows path separator '\' that is not a separator on Linux and macOS.
@@ -366,11 +422,19 @@ namespace SyMenuCLI.Infrastructure.Scripting
 					CheckCommandFilePaths(tokens, baseFolder, fullFileName2, errors);
 
 					// Command
-					if (File.Exists(fullFileName1))
+					if (command == "renfile" && File.Exists(fullFileName1))
 					{
 						// Overwrite mode.
 						// The original engine deletes the target file before the move if it already exists.
 						File.Move(fullFileName1, fullFileName2, true);
+					}
+
+					// Command
+					if (command == "copyfile" && File.Exists(fullFileName1))
+					{
+						// Overwrite mode.
+						// The original engine deletes the target file before the copy if it already exists.
+						File.Copy(fullFileName1, fullFileName2, true);
 					}
 				}
 			}
@@ -442,6 +506,31 @@ namespace SyMenuCLI.Infrastructure.Scripting
 		}
 
 		/// <summary>
+		/// Checks if the scripting folder is inside the app root folder.
+		/// </summary>
+		/// <param name="tokens"></param>
+		/// <param name="fullPathBaseApp"></param>
+		/// <param name="fullPathScriptFolder"></param>
+		/// <param name="errors">The list of the errors occurred during the execution.</param>
+		private void CheckCommandFolderPaths(string[] tokens, string fullPathBaseApp, string fullPathScriptFolder, List<string> errors)
+		{
+			// Checks if the folder is not outside the program root
+			// The trailing separator avoids that a sibling folder with the same prefix (for example App2 next to App) is considered inside the root.
+			string fullPathBaseAppWithSeparator = Path.GetFullPath(fullPathBaseApp);
+			if (!fullPathBaseAppWithSeparator.EndsWith(Path.DirectorySeparatorChar))
+			{
+				fullPathBaseAppWithSeparator += Path.DirectorySeparatorChar;
+			}
+
+			if (!Path.GetFullPath(fullPathScriptFolder).StartsWith(fullPathBaseAppWithSeparator, StringComparison.OrdinalIgnoreCase))
+			{
+				_IsCheckingInError = true;
+				errors.Add($"The folder to script '{fullPathScriptFolder}' can't be outside the application root folder {fullPathBaseApp}. ('{string.Join(" ", tokens)}')");
+				throw new Exception();
+			}
+		}
+
+		/// <summary>
 		/// Checks if the scripting file is inside the app root folder.
 		/// </summary>
 		/// <param name="tokens"></param>
@@ -467,29 +556,5 @@ namespace SyMenuCLI.Infrastructure.Scripting
 		}
 
 		#endregion
-
-		private void CopyFolder(string sourceFolder, string targetFolder)
-		{
-			if (!Directory.Exists(sourceFolder))
-			{
-				return;
-			}
-
-			Directory.CreateDirectory(targetFolder);
-			foreach (string file in Directory.GetFiles(sourceFolder))
-			{
-				File.Copy(file, Path.Combine(targetFolder, Path.GetFileName(file)), true);
-			}
-
-			foreach (string subFolder in Directory.GetDirectories(sourceFolder))
-			{
-				string subTargetFolder = Path.Combine(targetFolder, Path.GetFileName(subFolder));
-				if (!Directory.Exists(subTargetFolder))
-				{
-					Directory.CreateDirectory(subTargetFolder);
-				}
-				CopyFolder(subFolder, subTargetFolder);
-			}
-		}
 	}
 }
