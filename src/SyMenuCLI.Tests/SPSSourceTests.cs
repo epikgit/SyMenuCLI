@@ -159,10 +159,15 @@ namespace SyMenuCLI.Tests
 				Assert.Equal("Fake Program", result.ProgramName);
 				Assert.True(File.Exists(Path.Combine(destinationFolder, "program.exe")));
 
-				// The install marks the destination folder with an empty spy file.
+				// The install marks the destination folder with the spy file that describes the installed program.
 				string spyFilePath = Path.Combine(destinationFolder, SPSSpyFile.FileName);
 				Assert.True(File.Exists(spyFilePath));
-				Assert.Equal(0, new FileInfo(spyFilePath).Length);
+				using (System.Text.Json.JsonDocument spyFile = System.Text.Json.JsonDocument.Parse(File.ReadAllText(spyFilePath)))
+				{
+					Assert.Equal(1, spyFile.RootElement.GetProperty("schemaVersion").GetInt32());
+					Assert.Equal("Fake Program", spyFile.RootElement.GetProperty("programName").GetString());
+					Assert.Equal("9.9", spyFile.RootElement.GetProperty("version").GetString());
+				}
 			}
 			finally
 			{

@@ -286,8 +286,6 @@ namespace SyMenuCLI.Application.Actions
 				CopyDirectory(stagingFolder, destinationFolder);
 				Directory.Delete(stagingFolder, true);
 
-				// Mark the installed program with the spy file (empty for now).
-				File.WriteAllBytes(Path.Combine(destinationFolder, SPSSpyFile.FileName), Array.Empty<byte>());
 				steps[3].Status = SPSInstallStepStatus.Success;
 				steps[3].Message = "Package installed.";
 				_feedback.ReportStep("install", SPSInstallStepStatus.Success, "Package installed.");
@@ -295,6 +293,10 @@ namespace SyMenuCLI.Application.Actions
 
 				// Step 5: map the executables before the script after install because the batch files can be created for them.
 				result.Executables = MapExecutables(sps, destinationFolder);
+
+				// Mark the installed program with the spy file. It is written now so the folder can always be uninstalled,
+				// even if the script after install fails.
+				SPSSpyFile.Write(destinationFolder, sps, result.Executables);
 
 				// Step 6: run the script after install.
 				if (!string.IsNullOrWhiteSpace(sps.ScriptAfterInstall))
@@ -318,7 +320,12 @@ namespace SyMenuCLI.Application.Actions
 
 					// Step 7: generate the .bat launchers when the script defines environment variables or a working directory.
 					// The executables point to the launchers so the agent runs them instead of the executables.
-					SPSLauncherGenerator.Generate(result.Executables, destinationFolder, scriptResult);
+					List<string> generatedLaunchers = SPSLauncherGenerator.Generate(result.Executables, destinationFolder, scriptResult);
+					if (generatedLaunchers.Count > 0)
+					{
+						// The spy file is rewritten with the launchers in place of the executables.
+						SPSSpyFile.Write(destinationFolder, sps, result.Executables);
+					}
 				}
 
 				result.Status = "success";

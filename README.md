@@ -32,7 +32,7 @@ SyMenuCLI --uninstall --destination <folder>
 ```
 
 * `--uninstall` needs only the destination folder: it does not use the SPS definition.
-* A successful install writes an empty spy file `.sps-install.json` in the destination folder. `--uninstall` deletes the folder only if it contains this spy file, otherwise it refuses and exits with an error. If the folder does not exist the uninstall is skipped and succeeds.
+* Every install writes the spy file `.sps-install.json` in the destination folder, completely overwriting the previous one. It is an indented UTF-8 JSON document with camelCase properties: `schemaVersion`, `programName`, `version`, `platform`, `executables` (an array of `name`, `relativePath` and `parameters`, where the path is relative to the destination folder and points to the generated `.bat` launcher when there is one), `releaseDate` (`yyyy-MM-dd`), `category`, `description`, `programPublisherWebSite`, `hasCommandLine`, `stealth`, `dependency` and `note`. `--uninstall` deletes the folder only if it contains this spy file, otherwise it refuses and exits with an error. If the folder does not exist the uninstall is skipped and succeeds.
 
 ### Debug and test only
 
