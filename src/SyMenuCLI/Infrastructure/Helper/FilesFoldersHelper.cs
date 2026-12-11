@@ -529,5 +529,53 @@ namespace SyMenuCLI.Infrastructure.Helper
 			catch { }
 			return targetMask;
 		}
+
+		#region SyMenuCLI path helpers
+
+		// The methods of this region have been added for SyMenuCLI; the rest of the class follows SPS Builder.
+		// They handle the paths written in the .sps files, which use the Windows separator '\', and they accept both the '\'
+		// and the '/' separators regardless of the host operating system. In this way a path from an .sps file is handled
+		// identically when SyMenuCLI runs on Windows, Linux or macOS.
+
+		/// <summary>
+		/// Converts a path to a relative path with the Windows separator '\', without the leading '.\' and without the trailing '\'.
+		/// Both the '\' and the '/' separators are accepted, regardless of the host operating system.
+		/// A path that is only '.' is returned as '.'.
+		/// </summary>
+		/// <param name="path">The path.</param>
+		public static string ToWindowsRelativePath(string path)
+		{
+			string windowsPath = (path ?? string.Empty).Trim().Replace('/', '\\');
+			while (windowsPath.StartsWith(".\\", StringComparison.Ordinal))
+			{
+				windowsPath = windowsPath.Substring(2);
+			}
+
+			return windowsPath.TrimEnd('\\');
+		}
+
+		/// <summary>
+		/// Gets the file name of a path. Both the '\' and the '/' separators are accepted, regardless of the host operating system.
+		/// </summary>
+		/// <param name="path">The path.</param>
+		public static string GetFileName(string path)
+		{
+			string windowsPath = ToWindowsRelativePath(path);
+			return windowsPath.Substring(windowsPath.LastIndexOf('\\') + 1);
+		}
+
+		/// <summary>
+		/// Removes the trailing directory separators of a full path, both '\' and '/', regardless of the host operating system,
+		/// keeping the root of the file system ('/' or 'C:\').
+		/// </summary>
+		/// <param name="fullPath">The full path.</param>
+		public static string TrimTrailingSeparators(string fullPath)
+		{
+			string root = Path.GetPathRoot(fullPath);
+			string trimmed = fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+			return trimmed.Length < root.Length ? root : trimmed;
+		}
+
+		#endregion
 	}
 }

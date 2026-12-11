@@ -79,7 +79,7 @@ namespace SyMenuCLI.Application.Services
 					continue;
 				}
 
-				string launcherName = GetUniqueLauncherName(PathHelper.GetFileName(exeRelativePath), usedNames);
+				string launcherName = GetUniqueLauncherName(FilesFoldersHelper.GetFileName(exeRelativePath), usedNames);
 				string launcherFullPath = Path.Combine(destinationFolder, launcherName);
 
 				File.WriteAllBytes(launcherFullPath, new UTF8Encoding(false).GetBytes(BuildContent(exeRelativePath, executable.ExeParameters, scriptResult)));
@@ -130,10 +130,10 @@ namespace SyMenuCLI.Application.Services
 
 			if (!IsApplicationFolder(scriptResult?.WorkingDirectory))
 			{
-				content.Append($"cd /d \"{BatchFolderVariable}{PathHelper.ToWindowsRelativePath(scriptResult.WorkingDirectory)}\"\r\n");
+				content.Append($"cd /d \"{BatchFolderVariable}{FilesFoldersHelper.ToWindowsRelativePath(scriptResult.WorkingDirectory)}\"\r\n");
 			}
 
-			string relativePath = PathHelper.ToWindowsRelativePath(exeRelativePath);
+			string relativePath = FilesFoldersHelper.ToWindowsRelativePath(exeRelativePath);
 			bool isBatch = relativePath.EndsWith(".bat", StringComparison.OrdinalIgnoreCase) || relativePath.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase);
 
 			// A .bat or .cmd target has to be called, otherwise the execution does not come back to this launcher.
@@ -216,7 +216,7 @@ namespace SyMenuCLI.Application.Services
 				return true;
 			}
 
-			string relativePath = PathHelper.ToWindowsRelativePath(workingDirectory);
+			string relativePath = FilesFoldersHelper.ToWindowsRelativePath(workingDirectory);
 			return relativePath.Length == 0 || relativePath == ".";
 		}
 	}

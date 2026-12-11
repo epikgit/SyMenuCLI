@@ -851,8 +851,8 @@ namespace SyMenuCLI.Infrastructure.Scripting
 				string fullFolderName = Path.Combine(baseFolder, folderPath);
 
 				// The application root folder is always a valid working directory, even when it is written as '.' without the trailing separator.
-				string fullPathBaseApp = PathHelper.TrimTrailingSeparators(Path.GetFullPath(baseFolder));
-				string fullPathWorkingDir = PathHelper.TrimTrailingSeparators(Path.GetFullPath(fullFolderName));
+				string fullPathBaseApp = FilesFoldersHelper.TrimTrailingSeparators(Path.GetFullPath(baseFolder));
+				string fullPathWorkingDir = FilesFoldersHelper.TrimTrailingSeparators(Path.GetFullPath(fullFolderName));
 				bool isRootFolder = string.Equals(fullPathBaseApp, fullPathWorkingDir, StringComparison.OrdinalIgnoreCase);
 				if (!isRootFolder)
 				{

@@ -56,7 +56,7 @@ namespace SyMenuCLI.Domain.Entities
 					spyExecutables.Add(new SPSSpyFileExecutable
 					{
 						Name = executable.ExeName ?? string.Empty,
-						RelativePath = PathHelper.ToWindowsRelativePath(executable.GetRelativePath()),
+						RelativePath = FilesFoldersHelper.ToWindowsRelativePath(executable.GetRelativePath()),
 						Parameters = executable.ExeParameters ?? string.Empty
 					});
 				}
