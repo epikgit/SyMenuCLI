@@ -19,5 +19,11 @@ namespace SyMenuCLI.Domain.Entities
 		/// The environment variable operations defined by the script.
 		/// </summary>
 		public List<SPSEnvVarOperation> EnvVarOperations { get; set; }
+
+		/// <summary>
+		/// The working directory defined by the script, relative to the application folder and with the Windows separator '\'.
+		/// It is null when the script does not define it or when it is the application folder itself (.\).
+		/// </summary>
+		public string WorkingDirectory { get; set; }
 	}
 }

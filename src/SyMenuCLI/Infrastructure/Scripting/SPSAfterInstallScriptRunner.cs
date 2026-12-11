@@ -33,6 +33,7 @@ namespace SyMenuCLI.Infrastructure.Scripting
 				CreateFileData createFileData = null;
 				bool isInReplaceText = false;
 				ReplaceTextData replaceTextData = null;
+				string workingDirectory = null;
 
 				string[] lines = script.Split(new string[] { "\r\n", "\n" }, StringSplitOptions.None);
 				bool isScriptStopped = false;
@@ -146,14 +147,20 @@ namespace SyMenuCLI.Infrastructure.Scripting
 						case "replacetext":
 							isScriptStopped = ReplaceTextInitialize(tokens.ToArray(), line, baseFolder, errors, ref isInReplaceText, ref replaceTextData);
 							break;
-						case "addvar":
-							AddEnvVarOperation(tokens, envVarOperations, true);
-							break;
-						case "delvar":
-							AddEnvVarOperation(tokens, envVarOperations, false);
-							break;
+						// Defines the working dir
+						// Example: WorkingDir ".\"
 						case "workingdir":
-							AddEnvVarOperation(tokens, envVarOperations, false);
+							isScriptStopped = WorkingDir(tokens.ToArray(), line, baseFolder, errors, ref workingDirectory);
+							break;
+						// Creates or replaces an environment variable for the program
+						// Example: AddVar USERPROFILE=.\USERPROFILE
+						case "addvar":
+							isScriptStopped = AddVar(tokens.ToArray(), line, errors, envVarOperations);
+							break;
+						// Removes an environment variable from the program
+						// Example: DelVar USERPROFILE
+						case "delvar":
+							isScriptStopped = DelVar(tokens.ToArray(), line, errors, envVarOperations);
 							break;
 						default:
 							errors.Add($"The script after install command '{command}' is not supported.");
@@ -167,18 +174,8 @@ namespace SyMenuCLI.Infrastructure.Scripting
 					}
 				}
 
-				return new SPSAfterInstallScriptResult { Errors = errors, EnvVarOperations = envVarOperations };
+				return new SPSAfterInstallScriptResult { Errors = errors, EnvVarOperations = envVarOperations, WorkingDirectory = workingDirectory };
 			}, cancellationToken);
-		}
-
-		private void AddEnvVarOperation(List<string> tokens, List<SPSEnvVarOperation> envVarOperations, bool isAdd)
-		{
-			string envVarValue = tokens.Count >= 2 ? tokens[1] : string.Empty;
-			string name = envVarValue.Split('=').First();
-			string value = envVarValue.Contains("=") ? envVarValue.Split('=').Skip(1).First() : string.Empty;
-
-			SPSEnvVarOperation operation = new SPSEnvVarOperation { Name = name, Value = value, IsAdd = isAdd };
-			envVarOperations.Add(operation);
 		}
 
 		private List<string> Tokenize(string line)
@@ -824,6 +821,180 @@ namespace SyMenuCLI.Infrastructure.Scripting
 
 		#endregion
 
+		#region Environment commands
+
+		/// <summary>
+		/// WorkingDir - Defines the working directory of the program. If it is not set the working directory is the program folder (.\).
+		/// 
+		/// It follows the WorkingDir logic of the original SPS scripting engine (SPSScriptingEngine).
+		/// The program folder itself (.\ or .) is a valid working directory; a folder outside the program folder is an error.
+		/// </summary>
+		/// <param name="tokens">The tokens of the script line.</param>
+		/// <param name="line">The script line.</param>
+		/// <param name="baseFolder">The application root folder.</param>
+		/// <param name="errors">The list of the errors occurred during the execution.</param>
+		/// <param name="workingDirectory">The working directory relative to the application root folder with the Windows separator '\'.
+		/// It is set to null when the working directory is the application root folder. The last WorkingDir command wins.</param>
+		/// <returns>True if the command failed with a real error and the script execution must stop; otherwise false.</returns>
+		private bool WorkingDir(string[] tokens, string line, string baseFolder, List<string> errors, ref string workingDirectory)
+		{
+			bool isError = false;
+
+			try
+			{
+				CheckCommandArgumentNumber(tokens, 2, errors);
+
+				// The SPS scripts use the Windows path separator '\' that is not a separator on Linux and macOS.
+				string folderPath = NormalizeScriptPathSeparators(tokens[1]);
+
+				// Creates the full path
+				string fullFolderName = Path.Combine(baseFolder, folderPath);
+
+				// The application root folder is always a valid working directory, even when it is written as '.' without the trailing separator.
+				string fullPathBaseApp = TrimTrailingSeparators(Path.GetFullPath(baseFolder));
+				string fullPathWorkingDir = TrimTrailingSeparators(Path.GetFullPath(fullFolderName));
+				bool isRootFolder = string.Equals(fullPathBaseApp, fullPathWorkingDir, StringComparison.OrdinalIgnoreCase);
+				if (!isRootFolder)
+				{
+					CheckCommandFolderPaths(tokens, baseFolder, fullFolderName, errors);
+				}
+
+				workingDirectory = isRootFolder ? null : Path.GetRelativePath(fullPathBaseApp, fullPathWorkingDir).Replace('/', '\\');
+			}
+			catch (Exception ex)
+			{
+				isError = true;
+
+				if (_IsCheckingInError)
+				{
+					// Intentional error
+					errors.Add($"Script after install : error in '{line}'");
+				}
+				else
+				{
+					// Not intentional error
+					errors.Add($"Script after install : error in '{line}'{Environment.NewLine}Internal error: {ex.Message}");
+				}
+			}
+			finally
+			{
+				_IsCheckingInError = false;
+			}
+
+			return isError;
+		}
+
+		/// <summary>
+		/// AddVar - Creates or replaces an environment variable for the program.
+		/// 
+		/// It follows the AddVar logic of the original SPS scripting engine (SPSScriptingEngine).
+		/// The command only records the operation: the variable is applied by the .bat launchers generated for the program executables.
+		/// </summary>
+		/// <param name="tokens">The tokens of the script line.</param>
+		/// <param name="line">The script line.</param>
+		/// <param name="errors">The list of the errors occurred during the execution.</param>
+		/// <param name="envVarOperations">The environment variable operations recorded so far.</param>
+		/// <returns>True if the command failed with a real error and the script execution must stop; otherwise false.</returns>
+		private bool AddVar(string[] tokens, string line, List<string> errors, List<SPSEnvVarOperation> envVarOperations)
+		{
+			bool isError = false;
+
+			try
+			{
+				CheckCommandArgumentNumberAtLeast(tokens, 2, errors);
+
+				// The variable definition is everything after the command, so the value can contain spaces without quotes.
+				string setCommandVariable = line.TrimStart().Substring(tokens[0].Length + 1);
+				if (!setCommandVariable.Contains("="))
+				{
+					_IsCheckingInError = true;
+					errors.Add($"The command {tokens[0]} expects the environment variable is set with the equal sign");
+					throw new Exception();
+				}
+
+				// The optional quotes around the whole definition are not part of it: AddVar "MY VAR=my value"
+				setCommandVariable = setCommandVariable.Trim();
+				if (setCommandVariable.Length >= 2 && setCommandVariable.StartsWith("\"", StringComparison.Ordinal) && setCommandVariable.EndsWith("\"", StringComparison.Ordinal))
+				{
+					setCommandVariable = setCommandVariable.Substring(1, setCommandVariable.Length - 2);
+				}
+
+				// The name ends at the first equal sign; the value can contain other equal signs.
+				int equalIndex = setCommandVariable.IndexOf('=');
+				string name = setCommandVariable.Substring(0, equalIndex).Trim();
+				string value = setCommandVariable.Substring(equalIndex + 1);
+
+				envVarOperations.Add(new SPSEnvVarOperation { Name = name, Value = value, IsAdd = true });
+			}
+			catch (Exception ex)
+			{
+				isError = true;
+
+				if (_IsCheckingInError)
+				{
+					// Intentional error
+					errors.Add($"Script after install : error in '{line}'");
+				}
+				else
+				{
+					// Not intentional error
+					errors.Add($"Script after install : error in '{line}'{Environment.NewLine}Internal error: {ex.Message}");
+				}
+			}
+			finally
+			{
+				_IsCheckingInError = false;
+			}
+
+			return isError;
+		}
+
+		/// <summary>
+		/// DelVar - Removes an environment variable from the program. It is useful during an update where a previous environment variable has been set.
+		/// 
+		/// It follows the DelVar logic of the original SPS scripting engine (SPSScriptingEngine).
+		/// The command only records the operation: the variable is removed by the .bat launchers generated for the program executables.
+		/// </summary>
+		/// <param name="tokens">The tokens of the script line.</param>
+		/// <param name="line">The script line.</param>
+		/// <param name="errors">The list of the errors occurred during the execution.</param>
+		/// <param name="envVarOperations">The environment variable operations recorded so far.</param>
+		/// <returns>True if the command failed with a real error and the script execution must stop; otherwise false.</returns>
+		private bool DelVar(string[] tokens, string line, List<string> errors, List<SPSEnvVarOperation> envVarOperations)
+		{
+			bool isError = false;
+
+			try
+			{
+				CheckCommandArgumentNumber(tokens, 2, errors);
+
+				envVarOperations.Add(new SPSEnvVarOperation { Name = tokens[1].Trim(), Value = string.Empty, IsAdd = false });
+			}
+			catch (Exception ex)
+			{
+				isError = true;
+
+				if (_IsCheckingInError)
+				{
+					// Intentional error
+					errors.Add($"Script after install : error in '{line}'");
+				}
+				else
+				{
+					// Not intentional error
+					errors.Add($"Script after install : error in '{line}'{Environment.NewLine}Internal error: {ex.Message}");
+				}
+			}
+			finally
+			{
+				_IsCheckingInError = false;
+			}
+
+			return isError;
+		}
+
+		#endregion
+
 		#region Cross platform path adaptation
 
 		/// <summary>
@@ -840,6 +1011,17 @@ namespace SyMenuCLI.Infrastructure.Scripting
 			}
 
 			return scriptPath.Replace('\\', Path.DirectorySeparatorChar);
+		}
+
+		/// <summary>
+		/// Removes the trailing directory separators of a full path, keeping the root of the file system ('/' or 'C:\').
+		/// </summary>
+		/// <param name="fullPath">The full path.</param>
+		private static string TrimTrailingSeparators(string fullPath)
+		{
+			string root = Path.GetPathRoot(fullPath);
+			string trimmed = fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+			return trimmed.Length < root.Length ? root : trimmed;
 		}
 
 		#endregion

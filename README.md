@@ -25,6 +25,7 @@ SyMenuCLI --install <id> --destination <folder>
 * `<id>` is the program id: the program name with the spaces replaced by underscores (ex. `Autoruns`).
 * The SPS definition of the program is taken from the SyMenu web API. **The web API is coming soon**: for now `--install <id>` stops with a "not available yet" error.
 * The result is a JSON document written to the standard output.
+* When the script after install defines environment variables (`AddVar`, `DelVar`) or a working directory different from the program folder (`WorkingDir`), a `.bat` launcher is generated in the root of the destination folder for each executable (ex. `opencode-cli.exe.bat`). The launcher sets the environment, changes the working directory, runs the executable with its parameters and forwards the command line arguments (`%*`). In that case the `Executables` of the result point to the launchers, so they must be run instead of the executables.
 
 ```bash
 SyMenuCLI --uninstall --destination <folder>

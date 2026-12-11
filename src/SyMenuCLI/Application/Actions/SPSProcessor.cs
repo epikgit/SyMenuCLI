@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //--------------------------------------------------------------------------------------------------------------
 
+using SyMenuCLI.Application.Services;
 using SyMenuCLI.Domain.Entities;
 using SyMenuCLI.Domain.Interfaces;
 using System.Diagnostics;
@@ -315,10 +316,9 @@ namespace SyMenuCLI.Application.Actions
 					steps[3].Message = "Script after install executed without errors.";
 					_feedback.ReportStep("scriptAfterInstall", SPSInstallStepStatus.Success, "Script after install executed without errors.");
 
-					if (scriptResult?.EnvVarOperations != null && scriptResult.EnvVarOperations.Count > 0)
-					{
-						await ExecuteWithEnvVarOperationsAsync(result.Executables, scriptResult.EnvVarOperations, destinationFolder);
-					}
+					// Step 7: generate the .bat launchers when the script defines environment variables or a working directory.
+					// The executables point to the launchers so the agent runs them instead of the executables.
+					SPSLauncherGenerator.Generate(result.Executables, destinationFolder, scriptResult);
 				}
 
 				result.Status = "success";
@@ -780,62 +780,6 @@ namespace SyMenuCLI.Application.Actions
 			{
 				string destinationDirectory = Path.Combine(destination, Path.GetFileName(directory));
 				CopyDirectory(directory, destinationDirectory);
-			}
-		}
-
-		private async Task ExecuteWithEnvVarOperationsAsync(List<ExecutableMapping> executables, List<SPSEnvVarOperation> envVarOperations, string destinationFolder)
-		{
-			foreach (ExecutableMapping executable in executables)
-			{
-				if (string.IsNullOrWhiteSpace(executable.InstalledFullPath))
-				{
-					continue;
-				}
-
-				bool environmentVariablesRequired = envVarOperations != null && envVarOperations.Any(o => o != null && !string.IsNullOrWhiteSpace(o.Name));
-				if (!environmentVariablesRequired)
-				{
-					continue;
-				}
-
-				string batchFileFullPath = Path.Combine(Path.GetTempPath(), "SyMenuCLI_" + Guid.NewGuid().ToString("N") + ".bat");
-				StringBuilder batchContent = new StringBuilder();
-				batchContent.AppendLine("@echo off");
-				foreach (SPSEnvVarOperation operation in envVarOperations)
-				{
-					if (operation == null || string.IsNullOrWhiteSpace(operation.Name))
-					{
-						continue;
-					}
-
-					if (operation.IsAdd)
-					{
-						batchContent.AppendLine(string.Format("set \"{0}={1}\"", operation.Name, operation.Value));
-					}
-					else
-					{
-						batchContent.AppendLine(string.Format("set \"{0}=\"", operation.Name));
-					}
-				}
-
-				batchContent.AppendLine(string.Format("\"{0}\" {1}", executable.InstalledFullPath, executable.ExeParameters ?? string.Empty));
-
-				await File.WriteAllTextAsync(batchFileFullPath, batchContent.ToString());
-
-				if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-				{
-					Process batchProcess = new Process();
-					ProcessStartInfo batchStartInfo = new ProcessStartInfo();
-					batchStartInfo.WindowStyle = ProcessWindowStyle.Hidden;
-					batchStartInfo.CreateNoWindow = true;
-					batchStartInfo.FileName = "cmd.exe";
-					batchStartInfo.Arguments = "/c \"" + batchFileFullPath + "\"";
-					batchProcess.StartInfo = batchStartInfo;
-					batchProcess.Start();
-					batchProcess.WaitForExit();
-					executable.InstalledFullPath = batchFileFullPath;
-					executable.CommandLine = batchFileFullPath;
-				}
 			}
 		}
 
