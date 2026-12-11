@@ -20,6 +20,6 @@ namespace SyMenuCLI.Domain.Interfaces
 		/// <param name="isNewInstall">If true it is a new installation otherwise it is an update.</param>
 		/// <param name="cancellationToken">The cancellation token.</param>
 		/// <returns>The script execution result with the errors and the environment variable operations.</returns>
-		Task<SPSAfterInstallScriptResult> RunAsync(string applicationFolder, string script, bool isNewInstall, CancellationToken cancellationToken);
+		Task<SPSScriptEnvironmentResult> RunAsync(string applicationFolder, string script, bool isNewInstall, CancellationToken cancellationToken);
 	}
 }

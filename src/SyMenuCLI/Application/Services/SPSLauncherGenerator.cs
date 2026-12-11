@@ -4,6 +4,7 @@
 //--------------------------------------------------------------------------------------------------------------
 
 using SyMenuCLI.Domain.Entities;
+using SyMenuCLI.Infrastructure.Helper;
 using System.Text;
 
 namespace SyMenuCLI.Application.Services
@@ -35,7 +36,7 @@ namespace SyMenuCLI.Application.Services
 		/// Checks if the launchers are needed: at least one environment variable operation or a working directory different from the application folder.
 		/// </summary>
 		/// <param name="scriptResult">The result of the script after install. It can be null.</param>
-		public static bool AreLaunchersNeeded(SPSAfterInstallScriptResult scriptResult)
+		public static bool AreLaunchersNeeded(SPSScriptEnvironmentResult scriptResult)
 		{
 			if (scriptResult == null)
 			{
@@ -56,7 +57,7 @@ namespace SyMenuCLI.Application.Services
 		/// <param name="destinationFolder">The destination folder of the installed program.</param>
 		/// <param name="scriptResult">The result of the script after install. It can be null.</param>
 		/// <returns>The names of the generated .bat files.</returns>
-		public static List<string> Generate(List<ExecutableMapping> executables, string destinationFolder, SPSAfterInstallScriptResult scriptResult)
+		public static List<string> Generate(List<ExecutableMapping> executables, string destinationFolder, SPSScriptEnvironmentResult scriptResult)
 		{
 			List<string> generatedFiles = new List<string>();
 			if (executables == null || !AreLaunchersNeeded(scriptResult))
@@ -67,13 +68,18 @@ namespace SyMenuCLI.Application.Services
 			HashSet<string> usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 			foreach (ExecutableMapping executable in executables)
 			{
-				string exeRelativePath = GetExeRelativePath(executable);
+				if (executable == null)
+				{
+					continue;
+				}
+
+				string exeRelativePath = executable.GetRelativePath();
 				if (string.IsNullOrEmpty(exeRelativePath))
 				{
 					continue;
 				}
 
-				string launcherName = GetUniqueLauncherName(GetFileName(exeRelativePath), usedNames);
+				string launcherName = GetUniqueLauncherName(PathHelper.GetFileName(exeRelativePath), usedNames);
 				string launcherFullPath = Path.Combine(destinationFolder, launcherName);
 
 				File.WriteAllBytes(launcherFullPath, new UTF8Encoding(false).GetBytes(BuildContent(exeRelativePath, executable.ExeParameters, scriptResult)));
@@ -96,7 +102,7 @@ namespace SyMenuCLI.Application.Services
 		/// <param name="exeParameters">The executable parameters. They are placed before the arguments of the caller.</param>
 		/// <param name="scriptResult">The result of the script after install.</param>
 		/// <returns>The .bat content with the CRLF line endings.</returns>
-		public static string BuildContent(string exeRelativePath, string exeParameters, SPSAfterInstallScriptResult scriptResult)
+		private static string BuildContent(string exeRelativePath, string exeParameters, SPSScriptEnvironmentResult scriptResult)
 		{
 			StringBuilder content = new StringBuilder();
 			content.Append("@echo off\r\n");
@@ -124,10 +130,10 @@ namespace SyMenuCLI.Application.Services
 
 			if (!IsApplicationFolder(scriptResult?.WorkingDirectory))
 			{
-				content.Append($"cd /d \"{BatchFolderVariable}{ToWindowsRelativePath(scriptResult.WorkingDirectory)}\"\r\n");
+				content.Append($"cd /d \"{BatchFolderVariable}{PathHelper.ToWindowsRelativePath(scriptResult.WorkingDirectory)}\"\r\n");
 			}
 
-			string relativePath = ToWindowsRelativePath(exeRelativePath);
+			string relativePath = PathHelper.ToWindowsRelativePath(exeRelativePath);
 			bool isBatch = relativePath.EndsWith(".bat", StringComparison.OrdinalIgnoreCase) || relativePath.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase);
 
 			// A .bat or .cmd target has to be called, otherwise the execution does not come back to this launcher.
@@ -151,7 +157,7 @@ namespace SyMenuCLI.Application.Services
 		/// The other values, ex. %HOMEPATH%\AppData or D:\Rep, are left unchanged.
 		/// </summary>
 		/// <param name="value">The AddVar value.</param>
-		public static string TranslateRelativePaths(string value)
+		private static string TranslateRelativePaths(string value)
 		{
 			if (string.IsNullOrEmpty(value))
 			{
@@ -187,45 +193,6 @@ namespace SyMenuCLI.Application.Services
 		}
 
 		/// <summary>
-		/// Gets the executable path relative to the destination folder: the full relative path or, when it is missing, the executable name.
-		/// </summary>
-		/// <param name="executable">The executable mapping.</param>
-		public static string GetExeRelativePath(ExecutableMapping executable)
-		{
-			if (executable == null)
-			{
-				return null;
-			}
-
-			return !string.IsNullOrEmpty(executable.ExeFullRelativePath) ? executable.ExeFullRelativePath : executable.ExeName;
-		}
-
-		/// <summary>
-		/// Converts a path to a relative path with the Windows separator '\' and without the leading '.\'.
-		/// The SPS paths are Windows paths, so the conversion does not depend on the operating system that generates the launcher.
-		/// </summary>
-		/// <param name="path">The path.</param>
-		public static string ToWindowsRelativePath(string path)
-		{
-			string windowsPath = (path ?? string.Empty).Trim().Replace('/', '\\');
-			while (windowsPath.StartsWith(".\\", StringComparison.Ordinal))
-			{
-				windowsPath = windowsPath.Substring(2);
-			}
-
-			return windowsPath.TrimEnd('\\');
-		}
-
-		/// <summary>
-		/// Gets the file name of a path with the Windows or the Unix separator, whatever the operating system is.
-		/// </summary>
-		private static string GetFileName(string path)
-		{
-			string windowsPath = ToWindowsRelativePath(path);
-			return windowsPath.Substring(windowsPath.LastIndexOf('\\') + 1);
-		}
-
-		/// <summary>
 		/// Gets a launcher name that is not used yet in the same installation: name.bat, name.(1).bat, name.(2).bat...
 		/// The comparison is case insensitive as the Windows file system.
 		/// </summary>
@@ -249,7 +216,7 @@ namespace SyMenuCLI.Application.Services
 				return true;
 			}
 
-			string relativePath = ToWindowsRelativePath(workingDirectory);
+			string relativePath = PathHelper.ToWindowsRelativePath(workingDirectory);
 			return relativePath.Length == 0 || relativePath == ".";
 		}
 	}

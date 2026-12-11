@@ -36,7 +36,7 @@ namespace SyMenuCLI.Tests
 			}
 		}
 
-		private static async Task<SPSAfterInstallScriptResult> RunScriptAsync(string baseFolder, string script)
+		private static async Task<SPSScriptEnvironmentResult> RunScriptAsync(string baseFolder, string script)
 		{
 			SPSAfterInstallScriptRunner runner = new SPSAfterInstallScriptRunner();
 			return await runner.RunAsync(baseFolder, script, true, CancellationToken.None);
@@ -78,7 +78,7 @@ namespace SyMenuCLI.Tests
 			CreateFile(Path.Combine("Folder", "a.txt"), "a");
 			CreateFile(Path.Combine("Folder", "Sub", "b.txt"), "b");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "RenDir Folder FolderRenamed");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "RenDir Folder FolderRenamed");
 
 			Assert.Empty(result.Errors);
 			Assert.False(FolderExists("Folder"));
@@ -91,7 +91,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile(Path.Combine("Folder", "SubFolder", "a.txt"), "a");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"RenDir Folder\SubFolder SubFolder");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"RenDir Folder\SubFolder SubFolder");
 
 			Assert.Empty(result.Errors);
 			Assert.True(FolderExists("Folder"));
@@ -105,7 +105,7 @@ namespace SyMenuCLI.Tests
 			CreateFile(Path.Combine("Source", "a.txt"), "a");
 			CreateFolder(Path.Combine("Parent", "Target"));
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"RenDir Source Parent\Target\Source");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"RenDir Source Parent\Target\Source");
 
 			Assert.Empty(result.Errors);
 			Assert.False(FolderExists("Source"));
@@ -119,7 +119,7 @@ namespace SyMenuCLI.Tests
 			CreateFile(Path.Combine("FolderRenamed", "a.txt"), "old");
 			CreateFile(Path.Combine("FolderRenamed", "onlyInTarget.txt"), "old");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "RenDir Folder FolderRenamed");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "RenDir Folder FolderRenamed");
 
 			Assert.Empty(result.Errors);
 			Assert.False(FolderExists("Folder"));
@@ -133,7 +133,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile(Path.Combine("FolderRenamed", "a.txt"), "old");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "RenDir Folder FolderRenamed");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "RenDir Folder FolderRenamed");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal("old", Read(Path.Combine("FolderRenamed", "a.txt")));
@@ -144,7 +144,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile(Path.Combine("My Folder", "a.txt"), "a");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"RenDir ""My Folder"" ""My Renamed Folder""");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"RenDir ""My Folder"" ""My Renamed Folder""");
 
 			Assert.Empty(result.Errors);
 			Assert.False(FolderExists("My Folder"));
@@ -154,7 +154,7 @@ namespace SyMenuCLI.Tests
 		[Fact]
 		public async Task RenDir_MissingSourceDoesNothingAndReportsNoError()
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "RenDir Missing MissingRenamed");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "RenDir Missing MissingRenamed");
 
 			Assert.Empty(result.Errors);
 			Assert.False(FolderExists("Missing"));
@@ -165,7 +165,7 @@ namespace SyMenuCLI.Tests
 		public async Task RenDir_MissingSourceDoesNotStopTheScript()
 		{
 			string script = "RenDir Missing MissingRenamed\nMakeDir NewFolder";
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Empty(result.Errors);
 			Assert.True(FolderExists("NewFolder"));
@@ -178,7 +178,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile(Path.Combine("Folder", "a.txt"), "a");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.StartsWith("The command RenDir expects 2 arguments instead it received", result.Errors[0]);
@@ -197,7 +197,7 @@ namespace SyMenuCLI.Tests
 			File.WriteAllText(Path.Combine(outsideFolder, "a.txt"), "outside");
 			CreateFile(Path.Combine("Inside", "a.txt"), "inside");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.StartsWith("The folder to script", result.Errors[0]);
@@ -221,7 +221,7 @@ namespace SyMenuCLI.Tests
 			File.WriteAllText(Path.Combine(siblingFolder, "a.txt"), "sibling");
 			CreateFile(Path.Combine("Inside", "a.txt"), "inside");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.StartsWith("The folder to script", result.Errors[0]);
@@ -240,7 +240,7 @@ namespace SyMenuCLI.Tests
 			CreateFile("FolderRenamed", "file");
 
 			string script = "RenDir Folder FolderRenamed";
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Single(result.Errors);
 			Assert.StartsWith($"Script after install : error in '{script}'{Environment.NewLine}Internal error: ", result.Errors[0]);
@@ -259,7 +259,7 @@ namespace SyMenuCLI.Tests
 			CreateFile("FolderRenamed", "file");
 
 			string script = renDirLine + "\nMakeDir NewFolder";
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.NotEmpty(result.Errors);
 			Assert.StartsWith($"Script after install : error in '{renDirLine}'", result.Errors[result.Errors.Count - 1]);

@@ -304,7 +304,7 @@ namespace SyMenuCLI.Application.Actions
 					steps[4].Status = SPSInstallStepStatus.Running;
 					_feedback.ReportStep("scriptAfterInstall", SPSInstallStepStatus.Running, "Running the script after install.");
 
-					SPSAfterInstallScriptResult scriptResult = await _scriptRunner.RunAsync(destinationFolder, sps.ScriptAfterInstall, true, cancellationToken);
+					SPSScriptEnvironmentResult scriptResult = await _scriptRunner.RunAsync(destinationFolder, sps.ScriptAfterInstall, true, cancellationToken);
 					if (scriptResult?.Errors != null && scriptResult.Errors.Count > 0)
 					{
 						steps[3].Status = SPSInstallStepStatus.Failed;
@@ -320,11 +320,14 @@ namespace SyMenuCLI.Application.Actions
 
 					// Step 7: generate the .bat launchers when the script defines environment variables or a working directory.
 					// The executables point to the launchers so the agent runs them instead of the executables.
-					List<string> generatedLaunchers = SPSLauncherGenerator.Generate(result.Executables, destinationFolder, scriptResult);
-					if (generatedLaunchers.Count > 0)
+					if (SPSLauncherGenerator.AreLaunchersNeeded(scriptResult))
 					{
-						// The spy file is rewritten with the launchers in place of the executables.
-						SPSSpyFile.Write(destinationFolder, sps, result.Executables);
+						List<string> generatedLaunchers = SPSLauncherGenerator.Generate(result.Executables, destinationFolder, scriptResult);
+						if (generatedLaunchers.Count > 0)
+						{
+							// The spy file is rewritten with the launchers in place of the executables.
+							SPSSpyFile.Write(destinationFolder, sps, result.Executables);
+						}
 					}
 				}
 

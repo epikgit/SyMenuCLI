@@ -36,7 +36,7 @@ namespace SyMenuCLI.Tests
 			}
 		}
 
-		private static async Task<SPSAfterInstallScriptResult> RunScriptAsync(string baseFolder, string script)
+		private static async Task<SPSScriptEnvironmentResult> RunScriptAsync(string baseFolder, string script)
 		{
 			SPSAfterInstallScriptRunner runner = new SPSAfterInstallScriptRunner();
 			return await runner.RunAsync(baseFolder, script, true, CancellationToken.None);
@@ -65,7 +65,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile("file1.exe", "one");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "RenFile file1.exe file2.exe");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "RenFile file1.exe file2.exe");
 
 			Assert.Empty(result.Errors);
 			Assert.False(Exists("file1.exe"));
@@ -78,7 +78,7 @@ namespace SyMenuCLI.Tests
 			CreateFile("file1.exe", "one");
 			CreateFile("file2.exe", "two");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "RenFile file1.exe file2.exe");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "RenFile file1.exe file2.exe");
 
 			Assert.Empty(result.Errors);
 			Assert.False(Exists("file1.exe"));
@@ -90,7 +90,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile(Path.Combine("Folder", "file1.exe"), "one");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"RenFile Folder\file1.exe file1.exe");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"RenFile Folder\file1.exe file1.exe");
 
 			Assert.Empty(result.Errors);
 			Assert.False(Exists(Path.Combine("Folder", "file1.exe")));
@@ -102,7 +102,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile(Path.Combine("Folder", "file1.exe"), "one");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"RenFile Folder\file1.exe file2.exe");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"RenFile Folder\file1.exe file2.exe");
 
 			Assert.Empty(result.Errors);
 			Assert.False(Exists(Path.Combine("Folder", "file1.exe")));
@@ -115,7 +115,7 @@ namespace SyMenuCLI.Tests
 			CreateFile(Path.Combine("pdfsam", "a.txt"), "a");
 			CreateFile(Path.Combine("pdfsam", "b.exe"), "b");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"RenFile pdfsam\*.* *.*");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"RenFile pdfsam\*.* *.*");
 
 			Assert.Empty(result.Errors);
 			Assert.False(Exists(Path.Combine("pdfsam", "a.txt")));
@@ -132,7 +132,7 @@ namespace SyMenuCLI.Tests
 			CreateFile(Path.Combine("Folder", "other.txt"), "o");
 
 			// The target mask keeps the character matched by '?' and adds "new" before the extension.
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"RenFile Folder\file?.* file?new.*");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"RenFile Folder\file?.* file?new.*");
 
 			Assert.Empty(result.Errors);
 			Assert.False(Exists(Path.Combine("Folder", "file1.exe")));
@@ -150,7 +150,7 @@ namespace SyMenuCLI.Tests
 			// because the literal "Renamed" of the mask consumes it. The result is fileRenamed.exe.
 			CreateFile(Path.Combine("Folder", "file1.exe"), "1");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"RenFile Folder\file?.* fileRenamed?.*");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"RenFile Folder\file?.* fileRenamed?.*");
 
 			Assert.Empty(result.Errors);
 			Assert.False(Exists(Path.Combine("Folder", "file1.exe")));
@@ -163,7 +163,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile(Path.Combine("My Folder", "my file.txt"), "one");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"RenFile ""My Folder\my file.txt"" ""my renamed file.txt""");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"RenFile ""My Folder\my file.txt"" ""my renamed file.txt""");
 
 			Assert.Empty(result.Errors);
 			Assert.False(Exists(Path.Combine("My Folder", "my file.txt")));
@@ -173,7 +173,7 @@ namespace SyMenuCLI.Tests
 		[Fact]
 		public async Task RenFile_MissingSourceDoesNothingAndReportsNoError()
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "RenFile missing.exe renamed.exe");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "RenFile missing.exe renamed.exe");
 
 			Assert.Empty(result.Errors);
 			Assert.False(Exists("missing.exe"));
@@ -188,7 +188,7 @@ namespace SyMenuCLI.Tests
 			CreateFile("file1.exe", "one");
 			CreateFile("file2.exe", "two");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.StartsWith("The command RenFile expects 2 arguments instead it received", result.Errors[0]);
@@ -206,7 +206,7 @@ namespace SyMenuCLI.Tests
 			File.WriteAllText(outsideFile, "outside");
 			CreateFile("inside.txt", "inside");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.Contains("can't be outside the application root folder", result.Errors[0]);
@@ -233,7 +233,7 @@ namespace SyMenuCLI.Tests
 			File.WriteAllText(siblingFile, "sibling");
 			CreateFile("inside.txt", "inside");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.Contains("can't be outside the application root folder", result.Errors[0]);
@@ -254,7 +254,7 @@ namespace SyMenuCLI.Tests
 			File.WriteAllText(Path.Combine(siblingFolder, "sibling.txt"), "sibling");
 
 			string script = renFileLine + "\nMakeDir NewFolder";
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.NotEmpty(result.Errors);
 			Assert.Equal($"Script after install : error in '{renFileLine}'", result.Errors[result.Errors.Count - 1]);
@@ -265,7 +265,7 @@ namespace SyMenuCLI.Tests
 		public async Task RenFile_MissingSourceDoesNotStopTheScript()
 		{
 			string script = "RenFile missing.exe renamed.exe\nMakeDir NewFolder";
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Empty(result.Errors);
 			Assert.True(Directory.Exists(Path.Combine(_baseFolder, "NewFolder")));

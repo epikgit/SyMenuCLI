@@ -36,7 +36,7 @@ namespace SyMenuCLI.Tests
 			}
 		}
 
-		private static async Task<SPSAfterInstallScriptResult> RunScriptAsync(string baseFolder, string script, bool isNewInstall = true)
+		private static async Task<SPSScriptEnvironmentResult> RunScriptAsync(string baseFolder, string script, bool isNewInstall = true)
 		{
 			SPSAfterInstallScriptRunner runner = new SPSAfterInstallScriptRunner();
 			return await runner.RunAsync(baseFolder, script, isNewInstall, CancellationToken.None);
@@ -71,7 +71,7 @@ namespace SyMenuCLI.Tests
 			CreateFile("file1.exe", "one");
 			CreateFile("file2.exe", "two");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "DelFile file1.exe");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "DelFile file1.exe");
 
 			Assert.Empty(result.Errors);
 			Assert.False(Exists("file1.exe"));
@@ -83,7 +83,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile(Path.Combine("My Folder", "my file.txt"), "one");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"DelFile ""My Folder\my file.txt""");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"DelFile ""My Folder\my file.txt""");
 
 			Assert.Empty(result.Errors);
 			Assert.False(Exists(Path.Combine("My Folder", "my file.txt")));
@@ -97,7 +97,7 @@ namespace SyMenuCLI.Tests
 			CreateFile(Path.Combine("Folder", "b.tmp"), "b");
 			CreateFile(Path.Combine("Folder", "c.txt"), "c");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"DelFile Folder\*.tmp");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"DelFile Folder\*.tmp");
 
 			Assert.Empty(result.Errors);
 			Assert.False(Exists(Path.Combine("Folder", "a.tmp")));
@@ -113,7 +113,7 @@ namespace SyMenuCLI.Tests
 			CreateFile("file10.txt", "10");
 			CreateFile("other.txt", "o");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "DelFile file?.*");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "DelFile file?.*");
 
 			Assert.Empty(result.Errors);
 			Assert.False(Exists("file1.exe"));
@@ -128,7 +128,7 @@ namespace SyMenuCLI.Tests
 			CreateFile(Path.Combine("Data", "file.txt"), "file");
 			CreateFile(Path.Combine("Data", "Sub", "a.txt"), "a");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"DelFile Data\*");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"DelFile Data\*");
 
 			Assert.Empty(result.Errors);
 			Assert.False(Exists(Path.Combine("Data", "file.txt")));
@@ -138,7 +138,7 @@ namespace SyMenuCLI.Tests
 		[Fact]
 		public async Task DelFile_MissingFileDoesNothingAndDoesNotStopTheScript()
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "DelFile missing.exe\nDelFile missing?.*\nMakeDir NewFolder");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "DelFile missing.exe\nDelFile missing?.*\nMakeDir NewFolder");
 
 			Assert.Empty(result.Errors);
 			Assert.True(DirExists("NewFolder"));
@@ -149,7 +149,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile("file1.exe", "one");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "DelFile file1.exe /onFirstInstall", true);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "DelFile file1.exe /onFirstInstall", true);
 
 			Assert.Empty(result.Errors);
 			Assert.False(Exists("file1.exe"));
@@ -163,7 +163,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile("file1.exe", "one");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, delFileLine + "\nMakeDir NewFolder", false);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, delFileLine + "\nMakeDir NewFolder", false);
 
 			Assert.Empty(result.Errors);
 			Assert.Equal("one", Read("file1.exe"));
@@ -175,7 +175,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile("file1.exe", "one");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "DelFile file1.exe", false);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "DelFile file1.exe", false);
 
 			Assert.Empty(result.Errors);
 			Assert.False(Exists("file1.exe"));
@@ -186,7 +186,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile("file1.exe", "one");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "DelFile file1.exe /other", false);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "DelFile file1.exe /other", false);
 
 			Assert.Empty(result.Errors);
 			Assert.False(Exists("file1.exe"));
@@ -197,7 +197,7 @@ namespace SyMenuCLI.Tests
 		[InlineData(false)]
 		public async Task DelFile_MissingArgumentReportsError(bool isNewInstall)
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "DelFile", isNewInstall);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "DelFile", isNewInstall);
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.StartsWith("The command DelFile expects 1 argument instead it received", result.Errors[0]);
@@ -217,7 +217,7 @@ namespace SyMenuCLI.Tests
 			string siblingFile = Path.Combine(siblingFolder, "sibling.txt");
 			File.WriteAllText(siblingFile, "sibling");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.StartsWith("The file to script", result.Errors[0]);
@@ -234,7 +234,7 @@ namespace SyMenuCLI.Tests
 			string outsideFile = Path.Combine(_rootFolder, "outside.txt");
 			File.WriteAllText(outsideFile, "outside");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"DelFile ..\outside.txt /onFirstInstall", false);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"DelFile ..\outside.txt /onFirstInstall", false);
 
 			Assert.Empty(result.Errors);
 			Assert.Equal("outside", File.ReadAllText(outsideFile));
@@ -250,7 +250,7 @@ namespace SyMenuCLI.Tests
 			File.WriteAllText(Path.Combine(siblingFolder, "sibling.txt"), "sibling");
 
 			string script = delFileLine + "\nMakeDir NewFolder";
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.NotEmpty(result.Errors);
 			Assert.StartsWith($"Script after install : error in '{delFileLine}'", result.Errors[result.Errors.Count - 1]);

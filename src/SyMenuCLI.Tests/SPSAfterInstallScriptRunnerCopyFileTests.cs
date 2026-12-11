@@ -36,7 +36,7 @@ namespace SyMenuCLI.Tests
 			}
 		}
 
-		private static async Task<SPSAfterInstallScriptResult> RunScriptAsync(string baseFolder, string script)
+		private static async Task<SPSScriptEnvironmentResult> RunScriptAsync(string baseFolder, string script)
 		{
 			SPSAfterInstallScriptRunner runner = new SPSAfterInstallScriptRunner();
 			return await runner.RunAsync(baseFolder, script, true, CancellationToken.None);
@@ -65,7 +65,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile("file1.exe", "one");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "CopyFile file1.exe file2.exe");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "CopyFile file1.exe file2.exe");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal("one", Read("file1.exe"));
@@ -78,7 +78,7 @@ namespace SyMenuCLI.Tests
 			CreateFile("file1.exe", "one");
 			CreateFile("file2.exe", "two");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "CopyFile file1.exe file2.exe");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "CopyFile file1.exe file2.exe");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal("one", Read("file1.exe"));
@@ -90,7 +90,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile(Path.Combine("Folder", "file1.exe"), "one");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"CopyFile Folder\file1.exe file1.exe");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"CopyFile Folder\file1.exe file1.exe");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal("one", Read(Path.Combine("Folder", "file1.exe")));
@@ -103,7 +103,7 @@ namespace SyMenuCLI.Tests
 			CreateFile("file1.exe", "one");
 			Directory.CreateDirectory(Path.Combine(_baseFolder, "Target"));
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"CopyFile file1.exe Target\file1.exe");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"CopyFile file1.exe Target\file1.exe");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal("one", Read("file1.exe"));
@@ -116,7 +116,7 @@ namespace SyMenuCLI.Tests
 			CreateFile(Path.Combine("pdfsam", "a.txt"), "a");
 			CreateFile(Path.Combine("pdfsam", "b.exe"), "b");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"CopyFile pdfsam\*.* *.*");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"CopyFile pdfsam\*.* *.*");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal("a", Read(Path.Combine("pdfsam", "a.txt")));
@@ -133,7 +133,7 @@ namespace SyMenuCLI.Tests
 			CreateFile(Path.Combine("Folder", "other.txt"), "o");
 
 			// The target mask keeps the character matched by '?' and adds "new" before the extension.
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"CopyFile Folder\file?.* file?new.*");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"CopyFile Folder\file?.* file?new.*");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal("1", Read(Path.Combine("Folder", "file1.exe")));
@@ -151,7 +151,7 @@ namespace SyMenuCLI.Tests
 			// because the literal "Renamed" of the mask consumes it. CopyFile uses the same helper, so the result is fileCopied.exe.
 			CreateFile(Path.Combine("Folder", "file1.exe"), "1");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"CopyFile Folder\file?.* fileCopied?.*");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"CopyFile Folder\file?.* fileCopied?.*");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal("1", Read(Path.Combine("Folder", "file1.exe")));
@@ -164,7 +164,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile(Path.Combine("My Folder", "my file.txt"), "one");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"CopyFile ""My Folder\my file.txt"" ""my copied file.txt""");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"CopyFile ""My Folder\my file.txt"" ""my copied file.txt""");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal("one", Read(Path.Combine("My Folder", "my file.txt")));
@@ -174,7 +174,7 @@ namespace SyMenuCLI.Tests
 		[Fact]
 		public async Task CopyFile_MissingSourceDoesNothingAndReportsNoError()
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "CopyFile missing.exe copied.exe");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "CopyFile missing.exe copied.exe");
 
 			Assert.Empty(result.Errors);
 			Assert.False(Exists("missing.exe"));
@@ -185,7 +185,7 @@ namespace SyMenuCLI.Tests
 		public async Task CopyFile_MissingSourceDoesNotStopTheScript()
 		{
 			string script = "CopyFile missing.exe copied.exe\nMakeDir NewFolder";
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Empty(result.Errors);
 			Assert.True(Directory.Exists(Path.Combine(_baseFolder, "NewFolder")));
@@ -199,7 +199,7 @@ namespace SyMenuCLI.Tests
 			CreateFile("file1.exe", "one");
 			CreateFile("file2.exe", "two");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.StartsWith("The command CopyFile expects 2 arguments instead it received", result.Errors[0]);
@@ -217,7 +217,7 @@ namespace SyMenuCLI.Tests
 			File.WriteAllText(outsideFile, "outside");
 			CreateFile("inside.txt", "inside");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.StartsWith("The file to script", result.Errors[0]);
@@ -242,7 +242,7 @@ namespace SyMenuCLI.Tests
 			File.WriteAllText(siblingFile, "sibling");
 			CreateFile("inside.txt", "inside");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.StartsWith("The file to script", result.Errors[0]);
@@ -262,7 +262,7 @@ namespace SyMenuCLI.Tests
 			Directory.CreateDirectory(Path.Combine(_baseFolder, "file2.exe"));
 
 			string script = "CopyFile file1.exe file2.exe";
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Single(result.Errors);
 			Assert.StartsWith($"Script after install : error in '{script}'{Environment.NewLine}Internal error: ", result.Errors[0]);
@@ -282,7 +282,7 @@ namespace SyMenuCLI.Tests
 			Directory.CreateDirectory(Path.Combine(_baseFolder, "file2.exe"));
 
 			string script = copyFileLine + "\nMakeDir NewFolder";
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.NotEmpty(result.Errors);
 			Assert.StartsWith($"Script after install : error in '{copyFileLine}'", result.Errors[result.Errors.Count - 1]);

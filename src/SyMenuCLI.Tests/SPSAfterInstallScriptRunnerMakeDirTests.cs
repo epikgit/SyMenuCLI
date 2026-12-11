@@ -36,7 +36,7 @@ namespace SyMenuCLI.Tests
 			}
 		}
 
-		private static async Task<SPSAfterInstallScriptResult> RunScriptAsync(string baseFolder, string script, bool isNewInstall = true)
+		private static async Task<SPSScriptEnvironmentResult> RunScriptAsync(string baseFolder, string script, bool isNewInstall = true)
 		{
 			SPSAfterInstallScriptRunner runner = new SPSAfterInstallScriptRunner();
 			return await runner.RunAsync(baseFolder, script, isNewInstall, CancellationToken.None);
@@ -68,7 +68,7 @@ namespace SyMenuCLI.Tests
 		[Fact]
 		public async Task MakeDir_CreatesFolder()
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "MakeDir NewFolder");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "MakeDir NewFolder");
 
 			Assert.Empty(result.Errors);
 			Assert.True(DirExists("NewFolder"));
@@ -77,7 +77,7 @@ namespace SyMenuCLI.Tests
 		[Fact]
 		public async Task MakeDir_CreatesNestedFoldersWithSpacesInQuotedPath()
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"MakeDir ""New Folder\New Sub Folder""");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"MakeDir ""New Folder\New Sub Folder""");
 
 			Assert.Empty(result.Errors);
 			Assert.True(DirExists(Path.Combine("New Folder", "New Sub Folder")));
@@ -88,7 +88,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile(Path.Combine("Existing", "file.txt"), "content");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "MakeDir Existing\nMakeDir Other");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "MakeDir Existing\nMakeDir Other");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal("content", Read(Path.Combine("Existing", "file.txt")));
@@ -98,7 +98,7 @@ namespace SyMenuCLI.Tests
 		[Fact]
 		public async Task MakeDir_BlankLinesAreIgnored()
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "\nMakeDir A\n\n\nMakeDir B\n");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "\nMakeDir A\n\n\nMakeDir B\n");
 
 			Assert.Empty(result.Errors);
 			Assert.True(DirExists("A"));
@@ -110,7 +110,7 @@ namespace SyMenuCLI.Tests
 		[InlineData("MakeDir A B")]
 		public async Task MakeDir_WrongArgumentNumberReportsError(string script)
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.StartsWith("The command MakeDir expects 1 argument instead it received", result.Errors[0]);
@@ -128,7 +128,7 @@ namespace SyMenuCLI.Tests
 			string siblingFolder = Path.Combine(_rootFolder, "App2");
 			Directory.CreateDirectory(siblingFolder);
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.StartsWith("The folder to script", result.Errors[0]);
@@ -145,7 +145,7 @@ namespace SyMenuCLI.Tests
 			CreateFile("blocked", "file");
 
 			string script = "MakeDir blocked\nMakeDir NewFolder";
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Single(result.Errors);
 			Assert.StartsWith($"Script after install : error in 'MakeDir blocked'{Environment.NewLine}Internal error: ", result.Errors[0]);
@@ -160,7 +160,7 @@ namespace SyMenuCLI.Tests
 			Directory.CreateDirectory(Path.Combine(_rootFolder, "App2"));
 
 			string script = makeDirLine + "\nMakeDir NewFolder";
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.NotEmpty(result.Errors);
 			Assert.StartsWith($"Script after install : error in '{makeDirLine}'", result.Errors[result.Errors.Count - 1]);

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //--------------------------------------------------------------------------------------------------------------
 
+using SyMenuCLI.Infrastructure.Helper;
 using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -24,7 +25,7 @@ namespace SyMenuCLI.Domain.Entities
 		/// <summary>
 		/// The version of the spy file format written by this version of SyMenuCLI.
 		/// </summary>
-		public const int CurrentSchemaVersion = 1;
+		private const int CurrentSchemaVersion = 1;
 
 		private static readonly JsonSerializerOptions _SerializerOptions = new JsonSerializerOptions
 		{
@@ -40,7 +41,7 @@ namespace SyMenuCLI.Domain.Entities
 		/// </summary>
 		/// <param name="sps">The SPS of the installed program.</param>
 		/// <param name="executables">The mapped executables. The generated .bat launchers must already be applied to them.</param>
-		public static SPSSpyFileContent CreateContent(SPSSchema sps, IEnumerable<ExecutableMapping> executables)
+		private static SPSSpyFileContent CreateContent(SPSSchema sps, IEnumerable<ExecutableMapping> executables)
 		{
 			List<SPSSpyFileExecutable> spyExecutables = new List<SPSSpyFileExecutable>();
 			if (executables != null)
@@ -52,11 +53,10 @@ namespace SyMenuCLI.Domain.Entities
 						continue;
 					}
 
-					string relativePath = !string.IsNullOrEmpty(executable.ExeFullRelativePath) ? executable.ExeFullRelativePath : executable.ExeName;
 					spyExecutables.Add(new SPSSpyFileExecutable
 					{
 						Name = executable.ExeName ?? string.Empty,
-						RelativePath = NormalizeRelativePath(relativePath),
+						RelativePath = PathHelper.ToWindowsRelativePath(executable.GetRelativePath()),
 						Parameters = executable.ExeParameters ?? string.Empty
 					});
 				}
@@ -84,7 +84,7 @@ namespace SyMenuCLI.Domain.Entities
 		/// Serializes the spy file content as indented JSON with camelCase property names.
 		/// </summary>
 		/// <param name="content">The spy file content.</param>
-		public static string Serialize(SPSSpyFileContent content)
+		private static string Serialize(SPSSpyFileContent content)
 		{
 			return JsonSerializer.Serialize(content, _SerializerOptions);
 		}
@@ -101,18 +101,5 @@ namespace SyMenuCLI.Domain.Entities
 			File.WriteAllText(Path.Combine(destinationFolder, FileName), json, new UTF8Encoding(false));
 		}
 
-		/// <summary>
-		/// Normalizes an executable path to a path relative to the installation folder, with the Windows separator '\' and without the leading '.\'.
-		/// </summary>
-		private static string NormalizeRelativePath(string path)
-		{
-			string windowsPath = (path ?? string.Empty).Trim().Replace('/', '\\');
-			while (windowsPath.StartsWith(".\\", StringComparison.Ordinal))
-			{
-				windowsPath = windowsPath.Substring(2);
-			}
-
-			return windowsPath;
-		}
 	}
 }

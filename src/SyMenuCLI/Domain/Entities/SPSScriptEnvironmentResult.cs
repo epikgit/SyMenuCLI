@@ -8,7 +8,7 @@ namespace SyMenuCLI.Domain.Entities
 	/// <summary>
 	/// The result of the script after install execution.
 	/// </summary>
-	public class SPSAfterInstallScriptResult
+	public class SPSScriptEnvironmentResult
 	{
 		/// <summary>
 		/// The errors occurred during the execution.

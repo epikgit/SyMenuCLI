@@ -36,7 +36,7 @@ namespace SyMenuCLI.Tests
 			}
 		}
 
-		private static async Task<SPSAfterInstallScriptResult> RunScriptAsync(string baseFolder, string script, bool isNewInstall = true)
+		private static async Task<SPSScriptEnvironmentResult> RunScriptAsync(string baseFolder, string script, bool isNewInstall = true)
 		{
 			SPSAfterInstallScriptRunner runner = new SPSAfterInstallScriptRunner();
 			return await runner.RunAsync(baseFolder, script, isNewInstall, CancellationToken.None);
@@ -52,7 +52,7 @@ namespace SyMenuCLI.Tests
 		[InlineData("WorkingDir ./")]
 		public async Task WorkingDir_TheApplicationRootFolderIsValidAndIsNotRecorded(string script)
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Empty(result.Errors);
 			Assert.Null(result.WorkingDirectory);
@@ -62,7 +62,7 @@ namespace SyMenuCLI.Tests
 		[Fact]
 		public async Task WorkingDir_SubFolderIsRecordedRelativeWithWindowsSeparator()
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "WorkingDir bin");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "WorkingDir bin");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal("bin", result.WorkingDirectory);
@@ -75,7 +75,7 @@ namespace SyMenuCLI.Tests
 		[InlineData(@"WorkingDir bin\..\tools", "tools")]
 		public async Task WorkingDir_NestedFoldersAreRecordedRelativeWithWindowsSeparator(string script, string expected)
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Empty(result.Errors);
 			Assert.Equal(expected, result.WorkingDirectory);
@@ -84,7 +84,7 @@ namespace SyMenuCLI.Tests
 		[Fact]
 		public async Task WorkingDir_DoesNotNeedToExistAndIsNotCreated()
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "WorkingDir NotCreated");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "WorkingDir NotCreated");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal("NotCreated", result.WorkingDirectory);
@@ -94,7 +94,7 @@ namespace SyMenuCLI.Tests
 		[Fact]
 		public async Task WorkingDir_TheLastCommandWins()
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "WorkingDir first\nWorkingDir second");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "WorkingDir first\nWorkingDir second");
 			Assert.Equal("second", result.WorkingDirectory);
 
 			// Going back to the root folder clears the working directory.
@@ -106,7 +106,7 @@ namespace SyMenuCLI.Tests
 		[Fact]
 		public async Task WorkingDir_IsNotRecordedAsEnvironmentVariableOperation()
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "WorkingDir bin\nAddVar A=1");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "WorkingDir bin\nAddVar A=1");
 
 			Assert.Single(result.EnvVarOperations);
 			Assert.Equal("A", result.EnvVarOperations[0].Name);
@@ -125,7 +125,7 @@ namespace SyMenuCLI.Tests
 			// but it is outside the application root folder.
 			Directory.CreateDirectory(Path.Combine(_rootFolder, "App2"));
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.StartsWith("The folder to script", result.Errors[0]);
@@ -139,7 +139,7 @@ namespace SyMenuCLI.Tests
 		[InlineData("WorkingDir a b")]
 		public async Task WorkingDir_WrongArgumentNumberReportsError(string script)
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.StartsWith("The command WorkingDir expects 1 argument instead it received", result.Errors[0]);
@@ -150,7 +150,7 @@ namespace SyMenuCLI.Tests
 		[Fact]
 		public async Task WorkingDir_ErrorStopsTheScript()
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"WorkingDir ..\Outside" + "\nMakeDir AfterError\nAddVar A=1");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"WorkingDir ..\Outside" + "\nMakeDir AfterError\nAddVar A=1");
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.False(Directory.Exists(Path.Combine(_baseFolder, "AfterError")));
@@ -160,7 +160,7 @@ namespace SyMenuCLI.Tests
 		[Fact]
 		public async Task WorkingDir_IsCaseInsensitiveAsCommand()
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "WORKINGDIR bin");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "WORKINGDIR bin");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal("bin", result.WorkingDirectory);
@@ -170,7 +170,7 @@ namespace SyMenuCLI.Tests
 		public async Task RemoveDirAndMakeDir_StillRejectTheRootFolderItself()
 		{
 			// The relaxed check of WorkingDir must not allow the other folder commands to delete the application root folder.
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "RemoveDir .");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "RemoveDir .");
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.True(Directory.Exists(_baseFolder));
@@ -183,7 +183,7 @@ namespace SyMenuCLI.Tests
 		[Fact]
 		public async Task AddVar_RecordsTheOperation()
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"AddVar USERPROFILE=.\USERPROFILE");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"AddVar USERPROFILE=.\USERPROFILE");
 
 			Assert.Empty(result.Errors);
 			SPSEnvVarOperation operation = Assert.Single(result.EnvVarOperations);
@@ -196,7 +196,7 @@ namespace SyMenuCLI.Tests
 		[Fact]
 		public async Task AddVar_ValueWithSpacesAndEqualSignsIsKeptWhole()
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "AddVar OPTIONS=-Dkey=value with spaces");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "AddVar OPTIONS=-Dkey=value with spaces");
 
 			Assert.Empty(result.Errors);
 			SPSEnvVarOperation operation = Assert.Single(result.EnvVarOperations);
@@ -207,7 +207,7 @@ namespace SyMenuCLI.Tests
 		[Fact]
 		public async Task AddVar_QuotedDefinitionHasNoQuotes()
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"AddVar ""MY_VAR=.\My Folder""");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"AddVar ""MY_VAR=.\My Folder""");
 
 			Assert.Empty(result.Errors);
 			SPSEnvVarOperation operation = Assert.Single(result.EnvVarOperations);
@@ -218,7 +218,7 @@ namespace SyMenuCLI.Tests
 		[Fact]
 		public async Task AddVar_EmptyValueIsAllowed()
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "AddVar EMPTY=");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "AddVar EMPTY=");
 
 			Assert.Empty(result.Errors);
 			SPSEnvVarOperation operation = Assert.Single(result.EnvVarOperations);
@@ -230,7 +230,7 @@ namespace SyMenuCLI.Tests
 		[Fact]
 		public async Task AddVar_ReferencesToOtherVariablesAreKeptAsWritten()
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "AddVar HOMEPATH=.\\\nAddVar APPDATA=%HOMEPATH%\\AppData");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "AddVar HOMEPATH=.\\\nAddVar APPDATA=%HOMEPATH%\\AppData");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal(2, result.EnvVarOperations.Count);
@@ -241,7 +241,7 @@ namespace SyMenuCLI.Tests
 		[Fact]
 		public async Task AddVar_MissingEqualSignReportsExactError()
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "AddVar NOEQUAL");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "AddVar NOEQUAL");
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.Equal("The command AddVar expects the environment variable is set with the equal sign", result.Errors[0]);
@@ -252,7 +252,7 @@ namespace SyMenuCLI.Tests
 		[Fact]
 		public async Task AddVar_MissingArgumentReportsError()
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "AddVar");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "AddVar");
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.Equal("The command AddVar expects 1 argument instead it received 'AddVar'", result.Errors[0]);
@@ -262,7 +262,7 @@ namespace SyMenuCLI.Tests
 		[Fact]
 		public async Task AddVar_ErrorStopsTheScript()
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "AddVar A=1\nAddVar NOEQUAL\nAddVar B=2\nMakeDir AfterError");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "AddVar A=1\nAddVar NOEQUAL\nAddVar B=2\nMakeDir AfterError");
 
 			Assert.Equal(2, result.Errors.Count);
 			SPSEnvVarOperation operation = Assert.Single(result.EnvVarOperations);
@@ -277,7 +277,7 @@ namespace SyMenuCLI.Tests
 		[Fact]
 		public async Task DelVar_RecordsTheOperation()
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "DelVar MyFirstVar");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "DelVar MyFirstVar");
 
 			Assert.Empty(result.Errors);
 			SPSEnvVarOperation operation = Assert.Single(result.EnvVarOperations);
@@ -292,7 +292,7 @@ namespace SyMenuCLI.Tests
 		[InlineData("DelVar A B")]
 		public async Task DelVar_WrongArgumentNumberReportsError(string script)
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.StartsWith("The command DelVar expects 1 argument instead it received", result.Errors[0]);
@@ -303,7 +303,7 @@ namespace SyMenuCLI.Tests
 		[Fact]
 		public async Task DelVar_ErrorStopsTheScript()
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "DelVar A B\nMakeDir AfterError");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "DelVar A B\nMakeDir AfterError");
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.False(Directory.Exists(Path.Combine(_baseFolder, "AfterError")));
@@ -316,7 +316,7 @@ namespace SyMenuCLI.Tests
 		{
 			string script = "AddVar A=1\nDelVar B\nWorkingDir bin\nAddVar C=3\nDelVar A";
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Empty(result.Errors);
 			Assert.Equal(new string[] { "A", "B", "C", "A" }, result.EnvVarOperations.Select(o => o.Name).ToArray());
@@ -327,7 +327,7 @@ namespace SyMenuCLI.Tests
 		[Fact]
 		public async Task EmptyScript_HasNoOperationsAndNoWorkingDirectory()
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, string.Empty);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, string.Empty);
 
 			Assert.Empty(result.Errors);
 			Assert.Empty(result.EnvVarOperations);

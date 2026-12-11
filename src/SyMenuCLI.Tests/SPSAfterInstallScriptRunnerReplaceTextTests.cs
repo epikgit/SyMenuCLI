@@ -36,7 +36,7 @@ namespace SyMenuCLI.Tests
 			}
 		}
 
-		private static async Task<SPSAfterInstallScriptResult> RunScriptAsync(string baseFolder, string script, bool isNewInstall = true)
+		private static async Task<SPSScriptEnvironmentResult> RunScriptAsync(string baseFolder, string script, bool isNewInstall = true)
 		{
 			SPSAfterInstallScriptRunner runner = new SPSAfterInstallScriptRunner();
 			return await runner.RunAsync(baseFolder, script, isNewInstall, CancellationToken.None);
@@ -75,7 +75,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile("file1.ini", "a=1\nb=2\nc=3\n");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\nb=\nb=99");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\nb=\nb=99");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal(Nl("a=1\nb=99\nc=3\n"), Read("file1.ini"));
@@ -86,7 +86,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile("file1.ini", "path=C:\\one\nother=1\npath=C:\\two\n");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\npath=\npath=.\\data");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\npath=\npath=.\\data");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal(Nl("path=.\\data\nother=1\npath=.\\data\n"), Read("file1.ini"));
@@ -97,7 +97,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile("file1.ini", "Path=1\nother=2\n");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\nPATH\npath=3");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\nPATH\npath=3");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal(Nl("path=3\nother=2\n"), Read("file1.ini"));
@@ -108,7 +108,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile("file1.ini", "key  =  \"old value\"\n");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\nkey  =\nkey  =  \"new value\"  # not a comment");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\nkey  =\nkey  =  \"new value\"  # not a comment");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal(Nl("key  =  \"new value\"  # not a comment\n"), Read("file1.ini"));
@@ -119,7 +119,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile("file1.ini", "#x=1\ny=2\n");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\n#x\n#x=2");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\n#x\n#x=2");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal(Nl("#x=2\ny=2\n"), Read("file1.ini"));
@@ -130,7 +130,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile("file1.ini", "a=1\nb=2");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\nz=\nz=9");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\nz=\nz=9");
 
 			Assert.Empty(result.Errors);
 			// The file is rewritten line by line, so the last line gets the line terminator.
@@ -142,7 +142,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile(Path.Combine("My Folder", "my file.ini"), "a=1\n");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "ReplaceText \"My Folder\\my file.ini\"\na=\na=2");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "ReplaceText \"My Folder\\my file.ini\"\na=\na=2");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal(Nl("a=2\n"), Read(Path.Combine("My Folder", "my file.ini")));
@@ -153,7 +153,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile("file1.ini", "a=1\n");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\na=\na=2\nMakeDir Exists");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\na=\na=2\nMakeDir Exists");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal(Nl("a=2\n"), Read("file1.ini"));
@@ -165,7 +165,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile("file1.ini", "a=1\nb=2\n");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\na=\na=10\nReplaceText file1.ini\nb=\nb=20");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\na=\na=10\nReplaceText file1.ini\nb=\nb=20");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal(Nl("a=10\nb=20\n"), Read("file1.ini"));
@@ -176,7 +176,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile("file1.ini", "a=1");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\n\nnew=line");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\n\nnew=line");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal("a=1" + Environment.NewLine + "new=line", Read("file1.ini"));
@@ -187,7 +187,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile("file1.ini", "a=1");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\r\n\r\nnew=line");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\r\n\r\nnew=line");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal("a=1" + Environment.NewLine + "new=line", Read("file1.ini"));
@@ -197,7 +197,7 @@ namespace SyMenuCLI.Tests
 		public async Task ReplaceText_BlankFirstLineAppendsToAMissingFileCreatingIt()
 		{
 			// As in the original engine, File.AppendAllText creates the file if it does not exist.
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\n\nnew=line");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\n\nnew=line");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal(Environment.NewLine + "new=line", Read("file1.ini"));
@@ -209,7 +209,7 @@ namespace SyMenuCLI.Tests
 			// After an append the replace text mode is ended, so the following lines of the script are executed.
 			CreateFile("file1.ini", "a=1");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\n\nnew=line\nMakeDir Appended\n\nMakeDir Last");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\n\nnew=line\nMakeDir Appended\n\nMakeDir Last");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal("a=1" + Environment.NewLine + "new=line", Read("file1.ini"));
@@ -222,7 +222,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile("file1.ini", "a=1\n");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\na=");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "ReplaceText file1.ini\na=");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal("a=1\n", Read("file1.ini"));
@@ -232,7 +232,7 @@ namespace SyMenuCLI.Tests
 		public async Task ReplaceText_MissingFileReportsInternalErrorOnTheSecondLineAndStopsTheScript()
 		{
 			string script = "ReplaceText missing.ini\na=\na=2\nMakeDir NewFolder";
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Single(result.Errors);
 			Assert.StartsWith($"Script after install : error in 'a=2'{Environment.NewLine}Internal error: ", result.Errors[0]);
@@ -243,7 +243,7 @@ namespace SyMenuCLI.Tests
 		[Fact]
 		public async Task ReplaceText_MissingArgumentReportsError()
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "ReplaceText");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "ReplaceText");
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.StartsWith("The command ReplaceText expects 1 argument instead it received", result.Errors[0]);
@@ -262,7 +262,7 @@ namespace SyMenuCLI.Tests
 			string siblingFile = Path.Combine(siblingFolder, "sibling.ini");
 			File.WriteAllText(siblingFile, "a=1\n");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script + "\na=\na=2");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script + "\na=\na=2");
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.StartsWith("The file to script", result.Errors[0]);
@@ -280,7 +280,7 @@ namespace SyMenuCLI.Tests
 			Directory.CreateDirectory(Path.Combine(_rootFolder, "App2"));
 
 			string script = replaceTextLine + "\nMakeDir NewFolder";
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.NotEmpty(result.Errors);
 			Assert.StartsWith($"Script after install : error in '{replaceTextLine}'", result.Errors[result.Errors.Count - 1]);

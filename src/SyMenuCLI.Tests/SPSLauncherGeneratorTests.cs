@@ -43,9 +43,9 @@ namespace SyMenuCLI.Tests
 			}
 		}
 
-		private static SPSAfterInstallScriptResult Script(string workingDirectory = null, params SPSEnvVarOperation[] operations)
+		private static SPSScriptEnvironmentResult Script(string workingDirectory = null, params SPSEnvVarOperation[] operations)
 		{
-			return new SPSAfterInstallScriptResult { Errors = new List<string>(), EnvVarOperations = operations.ToList(), WorkingDirectory = workingDirectory };
+			return new SPSScriptEnvironmentResult { Errors = new List<string>(), EnvVarOperations = operations.ToList(), WorkingDirectory = workingDirectory };
 		}
 
 		private static SPSEnvVarOperation Add(string name, string value)
@@ -74,6 +74,16 @@ namespace SyMenuCLI.Tests
 		private string ReadLauncher(string fileName)
 		{
 			return File.ReadAllText(Path.Combine(_destinationFolder, fileName));
+		}
+
+		/// <summary>
+		/// Generates the launcher of a single executable through Generate and returns the content of the written .bat file.
+		/// </summary>
+		private string GenerateSingleLauncher(string exeRelativePath, string parameters, SPSScriptEnvironmentResult script)
+		{
+			List<ExecutableMapping> executables = new List<ExecutableMapping> { Mapping("App", exeRelativePath, parameters) };
+			List<string> generated = SPSLauncherGenerator.Generate(executables, _destinationFolder, script);
+			return ReadLauncher(Assert.Single(generated));
 		}
 
 		#region When the launchers are needed
@@ -223,11 +233,11 @@ namespace SyMenuCLI.Tests
 		#region Content
 
 		[Fact]
-		public void BuildContent_AddVarDelVarWorkingDirectoryAndParameters()
+		public void Generate_ContentAddVarDelVarWorkingDirectoryAndParameters()
 		{
-			SPSAfterInstallScriptResult script = Script(@"resources\bin", Add("USERPROFILE", @".\USERPROFILE"), Del("OLDVAR"));
+			SPSScriptEnvironmentResult script = Script(@"resources\bin", Add("USERPROFILE", @".\USERPROFILE"), Del("OLDVAR"));
 
-			string content = SPSLauncherGenerator.BuildContent(@"resources\opencode-cli.exe", "--port 4096", script);
+			string content = GenerateSingleLauncher(@"resources\opencode-cli.exe", "--port 4096", script);
 
 			string expected = "@echo off\r\n"
 				+ "setlocal\r\n"
@@ -240,9 +250,9 @@ namespace SyMenuCLI.Tests
 		}
 
 		[Fact]
-		public void BuildContent_WithoutWorkingDirectoryAndParametersHasNoCdAndNoExtraSpaces()
+		public void Generate_ContentWithoutWorkingDirectoryAndParametersHasNoCdAndNoExtraSpaces()
 		{
-			string content = SPSLauncherGenerator.BuildContent("app.exe", null, Script(null, Add("A", "1")));
+			string content = GenerateSingleLauncher("app.exe", null, Script(null, Add("A", "1")));
 
 			string expected = "@echo off\r\n"
 				+ "setlocal\r\n"
@@ -253,9 +263,9 @@ namespace SyMenuCLI.Tests
 		}
 
 		[Fact]
-		public void BuildContent_OnlyWorkingDirectory()
+		public void Generate_ContentOnlyWorkingDirectory()
 		{
-			string content = SPSLauncherGenerator.BuildContent("app.exe", "   ", Script("bin"));
+			string content = GenerateSingleLauncher("app.exe", "   ", Script("bin"));
 
 			string expected = "@echo off\r\n"
 				+ "setlocal\r\n"
@@ -268,9 +278,9 @@ namespace SyMenuCLI.Tests
 		[Theory]
 		[InlineData("OpenCode-cli.bat")]
 		[InlineData("tools/run.CMD")]
-		public void BuildContent_BatchTargetIsCalled(string exeRelativePath)
+		public void Generate_ContentBatchTargetIsCalled(string exeRelativePath)
 		{
-			string content = SPSLauncherGenerator.BuildContent(exeRelativePath, null, Script(null, Add("A", "1")));
+			string content = GenerateSingleLauncher(exeRelativePath, null, Script(null, Add("A", "1")));
 
 			string expectedTarget = "call \"%~dp0" + exeRelativePath.Replace('/', '\\') + "\" %*\r\n";
 			Assert.Contains(expectedTarget, content);
@@ -278,42 +288,42 @@ namespace SyMenuCLI.Tests
 		}
 
 		[Fact]
-		public void BuildContent_BatchTargetWithParametersIsCalledWithTheParametersBeforeTheArguments()
+		public void Generate_ContentBatchTargetWithParametersIsCalledWithTheParametersBeforeTheArguments()
 		{
-			string content = SPSLauncherGenerator.BuildContent("OpenCode-cli.bat", "serve", Script(null, Add("A", "1")));
+			string content = GenerateSingleLauncher("OpenCode-cli.bat", "serve", Script(null, Add("A", "1")));
 
 			Assert.Contains("call \"%~dp0OpenCode-cli.bat\" serve %*\r\n", content);
 		}
 
 		[Fact]
-		public void BuildContent_ExecutableTargetIsNotCalled()
+		public void Generate_ContentExecutableTargetIsNotCalled()
 		{
-			string content = SPSLauncherGenerator.BuildContent("app.exe", null, Script(null, Add("A", "1")));
+			string content = GenerateSingleLauncher("app.exe", null, Script(null, Add("A", "1")));
 
 			Assert.DoesNotContain("call ", content);
 		}
 
 		[Fact]
-		public void BuildContent_TargetLeadingDotSeparatorIsStripped()
+		public void Generate_ContentTargetLeadingDotSeparatorIsStripped()
 		{
-			string content = SPSLauncherGenerator.BuildContent(@".\bin\app.exe", null, Script(null, Add("A", "1")));
+			string content = GenerateSingleLauncher(@".\bin\app.exe", null, Script(null, Add("A", "1")));
 
 			Assert.Contains("\"%~dp0bin\\app.exe\" %*\r\n", content);
 		}
 
 		[Fact]
-		public void BuildContent_UsesOnlyCrLfLineEndings()
+		public void Generate_ContentUsesOnlyCrLfLineEndings()
 		{
-			string content = SPSLauncherGenerator.BuildContent("app.exe", "-x", Script("bin", Add("A", "1"), Del("B")));
+			string content = GenerateSingleLauncher("app.exe", "-x", Script("bin", Add("A", "1"), Del("B")));
 
 			Assert.Equal(content.Count(c => c == '\n'), content.Count(c => c == '\r'));
 			Assert.DoesNotContain("\n", content.Replace("\r\n", string.Empty));
 		}
 
 		[Fact]
-		public void BuildContent_IgnoresOperationsWithoutName()
+		public void Generate_ContentIgnoresOperationsWithoutName()
 		{
-			string content = SPSLauncherGenerator.BuildContent("app.exe", null, Script(null, Add("", "1"), Add(" ", "2"), Del(""), Add("OK", "3")));
+			string content = GenerateSingleLauncher("app.exe", null, Script(null, Add("", "1"), Add(" ", "2"), Del(""), Add("OK", "3")));
 
 			Assert.Contains("set \"OK=3\"", content);
 			Assert.DoesNotContain("set \"=", content);
@@ -356,9 +366,12 @@ namespace SyMenuCLI.Tests
 		[InlineData(@"-Dpath=.\x", @"-Dpath=.\x")]
 		[InlineData("", "")]
 		[InlineData(null, "")]
-		public void TranslateRelativePaths_ConvertsTheRelativeSegments(string value, string expected)
+		public void Generate_AddVarRelativePathsAreTranslatedInTheLauncher(string value, string expected)
 		{
-			Assert.Equal(expected, SPSLauncherGenerator.TranslateRelativePaths(value));
+			// The translation of the relative paths is verified in the launcher written by Generate.
+			string content = GenerateSingleLauncher("app.exe", null, Script(null, Add("V", value)));
+
+			Assert.Contains($"set \"V={expected}\"\r\n", content);
 		}
 
 		#endregion

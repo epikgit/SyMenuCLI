@@ -34,5 +34,13 @@ namespace SyMenuCLI.Domain.Entities
 		/// The complete command line to run the executable. It is empty when the executable parameters are not required.
 		/// </summary>
 		public string CommandLine { get; set; }
+
+		/// <summary>
+		/// Gets the executable path relative to the destination folder: the full relative path or, when it is missing, the executable name.
+		/// </summary>
+		public string GetRelativePath()
+		{
+			return !string.IsNullOrEmpty(ExeFullRelativePath) ? ExeFullRelativePath : ExeName;
+		}
 	}
 }

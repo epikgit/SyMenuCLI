@@ -36,7 +36,7 @@ namespace SyMenuCLI.Tests
 			}
 		}
 
-		private static async Task<SPSAfterInstallScriptResult> RunScriptAsync(string baseFolder, string script)
+		private static async Task<SPSScriptEnvironmentResult> RunScriptAsync(string baseFolder, string script)
 		{
 			SPSAfterInstallScriptRunner runner = new SPSAfterInstallScriptRunner();
 			return await runner.RunAsync(baseFolder, script, true, CancellationToken.None);
@@ -78,7 +78,7 @@ namespace SyMenuCLI.Tests
 			CreateFile(Path.Combine("Folder1", "a.txt"), "a");
 			CreateFile(Path.Combine("Folder1", "Sub", "b.txt"), "b");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "CopyDir Folder1 Folder2");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "CopyDir Folder1 Folder2");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal("a", Read(Path.Combine("Folder1", "a.txt")));
@@ -91,7 +91,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile(Path.Combine("Folder", "Folder1", "a.txt"), "a");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"CopyDir Folder\Folder1 Folder2");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"CopyDir Folder\Folder1 Folder2");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal("a", Read(Path.Combine("Folder", "Folder1", "a.txt")));
@@ -104,7 +104,7 @@ namespace SyMenuCLI.Tests
 			CreateFile(Path.Combine("Source", "a.txt"), "a");
 			CreateFolder(Path.Combine("Parent", "Target"));
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"CopyDir Source Parent\Target\Source");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"CopyDir Source Parent\Target\Source");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal("a", Read(Path.Combine("Source", "a.txt")));
@@ -118,7 +118,7 @@ namespace SyMenuCLI.Tests
 			CreateFile(Path.Combine("Folder2", "a.txt"), "old");
 			CreateFile(Path.Combine("Folder2", "onlyInTarget.txt"), "old");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "CopyDir Folder1 Folder2");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "CopyDir Folder1 Folder2");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal("new", Read(Path.Combine("Folder1", "a.txt")));
@@ -132,7 +132,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile(Path.Combine("Folder2", "a.txt"), "old");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "CopyDir Folder1 Folder2");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "CopyDir Folder1 Folder2");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal("old", Read(Path.Combine("Folder2", "a.txt")));
@@ -143,7 +143,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile(Path.Combine("My Folder", "a.txt"), "a");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"CopyDir ""My Folder"" ""My Copied Folder""");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"CopyDir ""My Folder"" ""My Copied Folder""");
 
 			Assert.Empty(result.Errors);
 			Assert.Equal("a", Read(Path.Combine("My Folder", "a.txt")));
@@ -153,7 +153,7 @@ namespace SyMenuCLI.Tests
 		[Fact]
 		public async Task CopyDir_MissingSourceDoesNothingAndReportsNoError()
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "CopyDir Missing Copied");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "CopyDir Missing Copied");
 
 			Assert.Empty(result.Errors);
 			Assert.False(FolderExists("Missing"));
@@ -164,7 +164,7 @@ namespace SyMenuCLI.Tests
 		public async Task CopyDir_MissingSourceDoesNotStopTheScript()
 		{
 			string script = "CopyDir Missing Copied\nMakeDir NewFolder";
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Empty(result.Errors);
 			Assert.True(FolderExists("NewFolder"));
@@ -177,7 +177,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile(Path.Combine("Folder1", "a.txt"), "a");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.StartsWith("The command CopyDir expects 2 arguments instead it received", result.Errors[0]);
@@ -196,7 +196,7 @@ namespace SyMenuCLI.Tests
 			File.WriteAllText(Path.Combine(outsideFolder, "a.txt"), "outside");
 			CreateFile(Path.Combine("Inside", "a.txt"), "inside");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.StartsWith("The folder to script", result.Errors[0]);
@@ -220,7 +220,7 @@ namespace SyMenuCLI.Tests
 			File.WriteAllText(Path.Combine(siblingFolder, "a.txt"), "sibling");
 			CreateFile(Path.Combine("Inside", "a.txt"), "inside");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.StartsWith("The folder to script", result.Errors[0]);
@@ -241,7 +241,7 @@ namespace SyMenuCLI.Tests
 			CreateFile("Folder2", "file");
 
 			string script = "CopyDir Folder1 Folder2\nMakeDir NewFolder";
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Empty(result.Errors);
 			Assert.Equal("a", Read(Path.Combine("Folder1", "a.txt")));
@@ -260,7 +260,7 @@ namespace SyMenuCLI.Tests
 			CreateFile("Folder2", "file");
 
 			string script = copyDirLine + "\nMakeDir NewFolder";
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.NotEmpty(result.Errors);
 			Assert.StartsWith($"Script after install : error in '{copyDirLine}'", result.Errors[result.Errors.Count - 1]);

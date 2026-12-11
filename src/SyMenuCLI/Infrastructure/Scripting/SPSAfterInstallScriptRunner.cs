@@ -16,7 +16,7 @@ namespace SyMenuCLI.Infrastructure.Scripting
 	/// </summary>
 	public class SPSAfterInstallScriptRunner : ISPSAfterInstallScriptRunner
 	{
-		public Task<SPSAfterInstallScriptResult> RunAsync(string applicationFolder, string script, bool isNewInstall, CancellationToken cancellationToken)
+		public Task<SPSScriptEnvironmentResult> RunAsync(string applicationFolder, string script, bool isNewInstall, CancellationToken cancellationToken)
 		{
 			return Task.Run(() =>
 			{
@@ -25,7 +25,7 @@ namespace SyMenuCLI.Infrastructure.Scripting
 
 				if (string.IsNullOrWhiteSpace(script))
 				{
-					return new SPSAfterInstallScriptResult { Errors = errors, EnvVarOperations = envVarOperations };
+					return new SPSScriptEnvironmentResult { Errors = errors, EnvVarOperations = envVarOperations };
 				}
 
 				string baseFolder = applicationFolder;
@@ -174,7 +174,7 @@ namespace SyMenuCLI.Infrastructure.Scripting
 					}
 				}
 
-				return new SPSAfterInstallScriptResult { Errors = errors, EnvVarOperations = envVarOperations, WorkingDirectory = workingDirectory };
+				return new SPSScriptEnvironmentResult { Errors = errors, EnvVarOperations = envVarOperations, WorkingDirectory = workingDirectory };
 			}, cancellationToken);
 		}
 
@@ -851,8 +851,8 @@ namespace SyMenuCLI.Infrastructure.Scripting
 				string fullFolderName = Path.Combine(baseFolder, folderPath);
 
 				// The application root folder is always a valid working directory, even when it is written as '.' without the trailing separator.
-				string fullPathBaseApp = TrimTrailingSeparators(Path.GetFullPath(baseFolder));
-				string fullPathWorkingDir = TrimTrailingSeparators(Path.GetFullPath(fullFolderName));
+				string fullPathBaseApp = PathHelper.TrimTrailingSeparators(Path.GetFullPath(baseFolder));
+				string fullPathWorkingDir = PathHelper.TrimTrailingSeparators(Path.GetFullPath(fullFolderName));
 				bool isRootFolder = string.Equals(fullPathBaseApp, fullPathWorkingDir, StringComparison.OrdinalIgnoreCase);
 				if (!isRootFolder)
 				{
@@ -1011,17 +1011,6 @@ namespace SyMenuCLI.Infrastructure.Scripting
 			}
 
 			return scriptPath.Replace('\\', Path.DirectorySeparatorChar);
-		}
-
-		/// <summary>
-		/// Removes the trailing directory separators of a full path, keeping the root of the file system ('/' or 'C:\').
-		/// </summary>
-		/// <param name="fullPath">The full path.</param>
-		private static string TrimTrailingSeparators(string fullPath)
-		{
-			string root = Path.GetPathRoot(fullPath);
-			string trimmed = fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-			return trimmed.Length < root.Length ? root : trimmed;
 		}
 
 		#endregion

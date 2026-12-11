@@ -36,7 +36,7 @@ namespace SyMenuCLI.Tests
 			}
 		}
 
-		private static async Task<SPSAfterInstallScriptResult> RunScriptAsync(string baseFolder, string script, bool isNewInstall = true)
+		private static async Task<SPSScriptEnvironmentResult> RunScriptAsync(string baseFolder, string script, bool isNewInstall = true)
 		{
 			SPSAfterInstallScriptRunner runner = new SPSAfterInstallScriptRunner();
 			return await runner.RunAsync(baseFolder, script, isNewInstall, CancellationToken.None);
@@ -72,7 +72,7 @@ namespace SyMenuCLI.Tests
 			CreateFile(Path.Combine("Temp", "Sub", "file2.txt"), "two");
 			CreateFile("keep.txt", "keep");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "RemoveDir Temp");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "RemoveDir Temp");
 
 			Assert.Empty(result.Errors);
 			Assert.False(DirExists("Temp"));
@@ -84,7 +84,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile(Path.Combine("Temp Folder", "Sub Folder", "file.txt"), "one");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"RemoveDir ""Temp Folder\Sub Folder""");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"RemoveDir ""Temp Folder\Sub Folder""");
 
 			Assert.Empty(result.Errors);
 			Assert.False(DirExists(Path.Combine("Temp Folder", "Sub Folder")));
@@ -98,7 +98,7 @@ namespace SyMenuCLI.Tests
 			CreateFile(Path.Combine("Dir2", "b.txt"), "b");
 			CreateFile(Path.Combine("Directory", "c.txt"), "c");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "RemoveDir Dir?");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "RemoveDir Dir?");
 
 			Assert.Empty(result.Errors);
 			Assert.False(DirExists("Dir1"));
@@ -114,7 +114,7 @@ namespace SyMenuCLI.Tests
 			CreateFile(Path.Combine("Data", "Sub2", "b.txt"), "b");
 			CreateFile(Path.Combine("Data", "file.txt"), "file");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, @"RemoveDir Data\*");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, @"RemoveDir Data\*");
 
 			Assert.Empty(result.Errors);
 			Assert.False(DirExists(Path.Combine("Data", "Sub1")));
@@ -125,7 +125,7 @@ namespace SyMenuCLI.Tests
 		[Fact]
 		public async Task RemoveDir_MissingFolderDoesNothingAndDoesNotStopTheScript()
 		{
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, "RemoveDir Missing\nRemoveDir Missing?\nMakeDir NewFolder");
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, "RemoveDir Missing\nRemoveDir Missing?\nMakeDir NewFolder");
 
 			Assert.Empty(result.Errors);
 			Assert.True(DirExists("NewFolder"));
@@ -138,7 +138,7 @@ namespace SyMenuCLI.Tests
 		{
 			CreateFile(Path.Combine("A", "file.txt"), "one");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.StartsWith("The command RemoveDir expects 1 argument instead it received", result.Errors[0]);
@@ -159,7 +159,7 @@ namespace SyMenuCLI.Tests
 			Directory.CreateDirectory(siblingFolder);
 			File.WriteAllText(Path.Combine(siblingFolder, "file.txt"), "sibling");
 
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.Equal(2, result.Errors.Count);
 			Assert.StartsWith("The folder to script", result.Errors[0]);
@@ -177,7 +177,7 @@ namespace SyMenuCLI.Tests
 			Directory.CreateDirectory(Path.Combine(_rootFolder, "App2", "Sibling"));
 
 			string script = removeDirLine + "\nMakeDir NewFolder";
-			SPSAfterInstallScriptResult result = await RunScriptAsync(_baseFolder, script);
+			SPSScriptEnvironmentResult result = await RunScriptAsync(_baseFolder, script);
 
 			Assert.NotEmpty(result.Errors);
 			Assert.StartsWith($"Script after install : error in '{removeDirLine}'", result.Errors[result.Errors.Count - 1]);
